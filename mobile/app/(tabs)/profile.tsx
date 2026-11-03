@@ -1,10 +1,13 @@
-// Profile Tab Screen — Preferences, Grade & Stream Selection
+// Profile Tab Screen — Preferences, Grade & Stream Selection, and Authentication
 
-import React from 'react';
-import { View, Text, ScrollView, Pressable } from 'react-native';
+import React, { useEffect } from 'react';
+import { View, Text, ScrollView, Pressable, Alert } from 'react-native';
+import { router } from 'expo-router';
 import { ScreenContainer } from '../../src/components/common/ScreenContainer';
+import { AppButton } from '../../src/components/common/AppButton';
 import { useThemeStore } from '../../src/store/useThemeStore';
 import { useAppStore, StreamType } from '../../src/store/useAppStore';
+import { useAuthStore } from '../../src/store/useAuthStore';
 import { createProfileScreenStyles } from './profile.styles';
 
 const GRADES = [9, 10, 11, 12];
@@ -24,14 +27,29 @@ const SETTINGS_ITEMS = [
 export default function ProfileScreen() {
   const { theme, isDarkMode, toggleTheme } = useThemeStore();
   const { selectedGrade, selectedStream, setSelectedGrade, setSelectedStream } = useAppStore();
+  const { user, isAuthenticated, logout, checkAuth } = useAuthStore();
   const styles = React.useMemo(() => createProfileScreenStyles(theme), [theme]);
 
-  const streamLabel =
-    selectedStream === 'NATURAL_SCIENCE'
-      ? 'Natural Science'
-      : selectedStream === 'SOCIAL_SCIENCE'
-      ? 'Social Science'
-      : 'Not selected';
+  useEffect(() => {
+    checkAuth();
+  }, []);
+
+  const handleLogout = () => {
+    Alert.alert(
+      'Log Out',
+      'Are you sure you want to log out of your Eduvanta account?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Log Out',
+          style: 'destructive',
+          onPress: async () => {
+            await logout();
+          },
+        },
+      ]
+    );
+  };
 
   return (
     <ScreenContainer>
@@ -46,16 +64,46 @@ export default function ProfileScreen() {
         {/* Account Card */}
         <View style={styles.avatarCard}>
           <View style={styles.avatarCircle}>
-            <Text style={styles.avatarEmoji}>🎓</Text>
+            <Text style={styles.avatarEmoji}>{isAuthenticated ? '👤' : '🎓'}</Text>
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={styles.avatarName}>Guest Learner</Text>
-            <Text style={styles.avatarEmail}>Sign in to save your progress</Text>
+            <Text style={styles.avatarName}>
+              {isAuthenticated ? user?.fullName : 'Guest Learner'}
+            </Text>
+            <Text style={styles.avatarEmail}>
+              {isAuthenticated
+                ? user?.email || user?.phoneNumber || 'Authenticated Learner'
+                : 'Sign in to save your progress'}
+            </Text>
           </View>
-          <View style={styles.avatarBadge}>
-            <Text style={styles.avatarBadgeText}>FREE</Text>
+          <View
+            style={[
+              styles.avatarBadge,
+              isAuthenticated && { backgroundColor: theme.colors.successBg },
+            ]}
+          >
+            <Text
+              style={[
+                styles.avatarBadgeText,
+                isAuthenticated && { color: theme.colors.success },
+              ]}
+            >
+              {isAuthenticated ? user?.role || 'STUDENT' : 'FREE'}
+            </Text>
           </View>
         </View>
+
+        {/* Sign In CTA if in Guest Mode */}
+        {!isAuthenticated && (
+          <View style={{ marginTop: theme.spacing.md }}>
+            <AppButton
+              title="Sign In or Create Account"
+              onPress={() => router.push('/(auth)/login')}
+              variant="outline"
+              size="md"
+            />
+          </View>
+        )}
 
         {/* Grade Selection */}
         <Text style={styles.sectionLabel}>Your Grade</Text>
@@ -152,7 +200,7 @@ export default function ProfileScreen() {
             <Text style={styles.settingsChevron}>›</Text>
           </Pressable>
 
-          {SETTINGS_ITEMS.filter((s) => s.id !== 'theme').map((item, idx, arr) => (
+          {SETTINGS_ITEMS.filter((s) => s.id !== 'theme').map((item) => (
             <React.Fragment key={item.id}>
               <View style={styles.settingsDivider} />
               <Pressable
@@ -172,6 +220,20 @@ export default function ProfileScreen() {
             </React.Fragment>
           ))}
         </View>
+
+        {/* Log Out Button if authenticated */}
+        {isAuthenticated && (
+          <View style={{ marginTop: theme.spacing.xl }}>
+            <AppButton
+              title="Log Out"
+              onPress={handleLogout}
+              variant="outline"
+              size="md"
+              textStyle={{ color: theme.colors.error }}
+              style={{ borderColor: theme.colors.error }}
+            />
+          </View>
+        )}
       </ScrollView>
     </ScreenContainer>
   );
