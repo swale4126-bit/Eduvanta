@@ -1,0 +1,273 @@
+// Eduvanta Database Schema (PostgreSQL via Prisma ORM)
+// Aligned with Eduvanta Charter Chapter 19
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ==========================================
+// 1. User & Account Management
+// ==========================================
+
+enum UserRole {
+  STUDENT
+  OWNER
+  ADMIN
+}
+
+enum AccountStatus {
+  ACTIVE
+  SUSPENDED
+  DELETED
+}
+
+enum StreamType {
+  NATURAL_SCIENCE
+  SOCIAL_SCIENCE
+  GENERAL
+}
+
+model User {
+  id            String         @id @default(uuid())
+  email         String?        @unique
+  phoneNumber   String?        @unique
+  passwordHash  String
+  fullName      String
+  role          UserRole       @default(STUDENT)
+  status        AccountStatus  @default(ACTIVE)
+  gradeLevel    Int?           // 9, 10, 11, 12 or null for unassigned
+  stream        StreamType?    @default(GENERAL)
+  preferredLang String         @default("en")
+  isVerified    Boolean        @default(false)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  // Relationships
+  sessions        UserSession[]
+  notes           UserNote[]
+  savedQuestions  SavedQuestion[]
+  flashcards      Flashcard[]
+  progress        LessonProgress[]
+  attempts        AssessmentAttempt[]
+
+  @@index([email])
+  @@index([phoneNumber])
+}
+
+model UserSession {
+  id           String   @id @default(uuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  refreshToken String   @unique
+  deviceInfo   String?
+  ipAddress    String?
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
+
+  @@index([userId])
+}
+
+// ==========================================
+// 2. Curriculum Management Hierarchy
+// ==========================================
+
+model Grade {
+  id          String     @id @default(uuid())
+  level       Int        @unique // 9, 10, 11, 12
+  name        String     // e.g. "Grade 9"
+  description String?
+  subjects    Subject[]
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+}
+
+model Subject {
+  id          String      @id @default(uuid())
+  name        String      // e.g., "Physics", "Chemistry", "Mathematics"
+  code        String      // e.g., "PHY-G11-NAT"
+  gradeId     String
+  grade       Grade       @relation(fields: [gradeId], references: [id], onDelete: Cascade)
+  stream      StreamType  @default(GENERAL)
+  iconUrl     String?
+  colorHex    String?     // Primary theme accent for the subject
+  orderIndex  Int         @default(0)
+  chapters    Chapter[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@unique([gradeId, code])
+  @@index([gradeId])
+}
+
+model Chapter {
+  id          String      @id @default(uuid())
+  title       String
+  number      Int
+  description String?
+  subjectId   String
+  subject     Subject     @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  topics      Topic[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@index([subjectId])
+}
+
+model Topic {
+  id          String      @id @default(uuid())
+  title       String
+  number      Int
+  description String?
+  chapterId   String
+  chapter     Chapter     @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  lessons     Lesson[]
+  questions   Question[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@index([chapterId])
+}
+
+// ==========================================
+// 3. Educational Content Management
+// ==========================================
+
+enum ContentStatus {
+  DRAFT
+  AWAITING_REVIEW
+  APPROVED
+  PUBLISHED
+  ARCHIVED
+}
+
+model Lesson {
+  id             String          @id @default(uuid())
+  title          String
+  orderIndex     Int             @default(0)
+  topicId        String
+  topic          Topic           @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  contentBody    String          // Structured Markdown or Rich JSON
+  videoUrl       String?
+  durationMin    Int?            @default(15)
+  status         ContentStatus   @default(PUBLISHED)
+  sourceRef      String?         // Reference e.g. "MoE Textbook Grade 11 Physics, pp. 45-52"
+  progress       LessonProgress[]
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@index([topicId])
+}
+
+model LessonProgress {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lessonId    String
+  lesson      Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  isCompleted Boolean  @default(false)
+  timeSpentSec Int     @default(0)
+  lastReadAt  DateTime @default(now())
+
+  @@unique([userId, lessonId])
+  @@index([userId])
+}
+
+// ==========================================
+// 4. Question Bank & Assessment Management
+// ==========================================
+
+enum DifficultyLevel {
+  EASY
+  MEDIUM
+  HARD
+}
+
+model Question {
+  id            String            @id @default(uuid())
+  topicId       String
+  topic         Topic             @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  prompt        String            // Question stem
+  imageUrl      String?
+  difficulty    DifficultyLevel   @default(MEDIUM)
+  explanation   String            // Step-by-step reasoning
+  options       QuestionOption[]
+  savedBy       SavedQuestion[]
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  @@index([topicId])
+}
+
+model QuestionOption {
+  id         String   @id @default(uuid())
+  questionId String
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  label      String   // e.g. "A", "B", "C", "D"
+  text       String   // Option text
+  isCorrect  Boolean  @default(false)
+
+  @@index([questionId])
+}
+
+model AssessmentAttempt {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  totalScore  Float
+  maxScore    Float
+  timeSpentSec Int
+  completedAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+// ==========================================
+// 5. Personal Learning Workspace
+// ==========================================
+
+model UserNote {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  content   String   // Markdown / Note text
+  lessonId  String?  // Optional attachment to lesson
+  isAiGen   Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model SavedQuestion {
+  id         String   @id @default(uuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  questionId String
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  notes      String?
+  createdAt  DateTime @default(now())
+
+  @@unique([userId, questionId])
+  @@index([userId])
+}
+
+model Flashcard {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  frontText   String
+  backText    String
+  category    String?
+  repetition  Int      @default(0)
+  nextReviewAt DateTime @default(now())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([userId])
+}
