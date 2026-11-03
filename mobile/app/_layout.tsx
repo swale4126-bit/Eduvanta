@@ -1,4 +1,4 @@
-// Root Application Layout (Expo Router)
+// Root Application Layout — Module 2: Navigation Foundation
 
 import React from 'react';
 import { Stack } from 'expo-router';
@@ -6,12 +6,11 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useThemeStore } from '../src/store/useThemeStore';
 
-// Initialize TanStack Query Client with optimal mobile defaults
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       retry: 2,
-      staleTime: 1000 * 60 * 5, // 5 minutes cache
+      staleTime: 1000 * 60 * 5,
       refetchOnWindowFocus: false,
     },
   },
@@ -26,13 +25,21 @@ export default function RootLayout() {
         <Stack
           screenOptions={{
             headerShown: false,
-            contentStyle: {
-              backgroundColor: theme.colors.background,
-            },
+            contentStyle: { backgroundColor: theme.colors.background },
             animation: 'slide_from_right',
           }}
         >
-          <Stack.Screen name="index" options={{ title: 'Eduvanta' }} />
+          {/* Main app with bottom tabs */}
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+
+          {/* Onboarding flow — outside tabs */}
+          <Stack.Screen name="onboarding" options={{ animation: 'fade' }} />
+
+          {/* Auth flow — outside tabs */}
+          <Stack.Screen name="(auth)" options={{ animation: 'slide_from_bottom' }} />
+
+          {/* Welcome */}
+          <Stack.Screen name="index" options={{ headerShown: false }} />
         </Stack>
       </QueryClientProvider>
     </SafeAreaProvider>
