@@ -1,27 +1,40 @@
-// Updated Learn screen — stream-aware subject grid
+// Learn Tab Screen — Connected to live backend with offline fallback
 
 import React from 'react';
-import { View, Text, ScrollView, Pressable } from 'react-native';
+import {
+  View,
+  Text,
+  ScrollView,
+  Pressable,
+  ActivityIndicator,
+  RefreshControl,
+} from 'react-native';
 import { router } from 'expo-router';
 import { ScreenContainer } from '../../src/components/common/ScreenContainer';
 import { SubjectCard } from '../../src/components/cards/SubjectCard';
 import { useThemeStore } from '../../src/store/useThemeStore';
 import { useAppStore } from '../../src/store/useAppStore';
+import { useSubjectsQuery } from '../../src/features/curriculum/hooks/useCurriculum';
 import { createLearnScreenStyles } from './learn.styles';
-import { getSubjectsByStream } from '../../src/constants/curriculum';
 
 export default function LearnScreen() {
   const { theme } = useThemeStore();
   const { selectedGrade, selectedStream } = useAppStore();
   const styles = React.useMemo(() => createLearnScreenStyles(theme), [theme]);
 
-  const subjects = selectedGrade
-    ? getSubjectsByStream(selectedGrade, selectedStream ?? 'GENERAL')
-    : [];
+  // Query live subjects from PostgreSQL backend via TanStack Query
+  const {
+    data: subjects = [],
+    isLoading,
+    isRefetching,
+    refetch,
+  } = useSubjectsQuery(selectedGrade, selectedStream);
 
   const streamLabel =
     selectedGrade && selectedGrade >= 11 && selectedStream && selectedStream !== 'GENERAL'
-      ? selectedStream === 'NATURAL_SCIENCE' ? 'Natural Science' : 'Social Science'
+      ? selectedStream === 'NATURAL_SCIENCE'
+        ? 'Natural Science'
+        : 'Social Science'
       : null;
 
   const subjectPairs = subjects.reduce<(typeof subjects)[]>((pairs, s, idx) => {
@@ -32,22 +45,53 @@ export default function LearnScreen() {
 
   return (
     <ScreenContainer>
-      <ScrollView showsVerticalScrollIndicator={false}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefetching}
+            onRefresh={refetch}
+            tintColor={theme.colors.primary}
+            colors={[theme.colors.primary]}
+          />
+        }
+      >
         <View style={styles.header}>
           <Text style={styles.screenTitle}>Learn</Text>
-          <Text style={styles.screenSubtitle}>Browse your curriculum subjects</Text>
+          <Text style={styles.screenSubtitle}>Curriculum-aligned Ethiopian subjects</Text>
 
           <View style={styles.gradeStreamRow}>
-            {selectedGrade && (
-              <View style={[styles.chip, { backgroundColor: theme.colors.primaryMuted, borderColor: theme.colors.primary }]}>
-                <Text style={[styles.chipText, { color: theme.colors.primaryDark }]}>Grade {selectedGrade}</Text>
+            {selectedGrade ? (
+              <View
+                style={[
+                  styles.chip,
+                  {
+                    backgroundColor: theme.colors.primaryMuted,
+                    borderColor: theme.colors.primary,
+                  },
+                ]}
+              >
+                <Text style={[styles.chipText, { color: theme.colors.primaryDark }]}>
+                  Grade {selectedGrade}
+                </Text>
               </View>
-            )}
-            {streamLabel && (
-              <View style={[styles.chip, { backgroundColor: theme.colors.secondaryMuted, borderColor: theme.colors.secondary }]}>
-                <Text style={[styles.chipText, { color: theme.colors.secondaryDark }]}>{streamLabel}</Text>
+            ) : null}
+
+            {streamLabel ? (
+              <View
+                style={[
+                  styles.chip,
+                  {
+                    backgroundColor: theme.colors.secondaryMuted,
+                    borderColor: theme.colors.secondary,
+                  },
+                ]}
+              >
+                <Text style={[styles.chipText, { color: theme.colors.secondaryDark }]}>
+                  {streamLabel}
+                </Text>
               </View>
-            )}
+            ) : null}
           </View>
 
           <Pressable style={styles.searchBar} accessibilityRole="search">
@@ -56,7 +100,12 @@ export default function LearnScreen() {
           </Pressable>
         </View>
 
-        {subjects.length === 0 ? (
+        {isLoading ? (
+          <View style={styles.emptyContainer}>
+            <ActivityIndicator size="large" color={theme.colors.primary} />
+            <Text style={styles.emptySubtitle}>Loading curriculum subjects…</Text>
+          </View>
+        ) : subjects.length === 0 ? (
           <View style={styles.emptyContainer}>
             <Text style={styles.emptyEmoji}>🎓</Text>
             <Text style={styles.emptyTitle}>No grade selected</Text>

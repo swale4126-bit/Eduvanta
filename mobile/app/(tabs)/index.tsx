@@ -1,4 +1,4 @@
-// Home Tab Screen — Dashboard (updated with stream-aware subjects)
+// Home Tab Screen — Dashboard (Live-connected with TanStack Query)
 
 import React from 'react';
 import {
@@ -7,14 +7,15 @@ import {
   ScrollView,
   Pressable,
   FlatList,
+  ActivityIndicator,
 } from 'react-native';
 import { router } from 'expo-router';
 import { ScreenContainer } from '../../src/components/common/ScreenContainer';
 import { SubjectCard } from '../../src/components/cards/SubjectCard';
 import { useThemeStore } from '../../src/store/useThemeStore';
 import { useAppStore } from '../../src/store/useAppStore';
+import { useSubjectsQuery } from '../../src/features/curriculum/hooks/useCurriculum';
 import { createHomeScreenStyles } from './index.styles';
-import { getSubjectsByStream } from '../../src/constants/curriculum';
 
 const QUICK_ACTIONS = [
   { id: 'ai',        emoji: '🤖', title: 'Ask AI Tutor',   route: '/(tabs)/tutor',    color: '#DBEAFE' },
@@ -28,9 +29,9 @@ export default function HomeScreen() {
   const { selectedGrade, selectedStream } = useAppStore();
   const styles = React.useMemo(() => createHomeScreenStyles(theme), [theme]);
 
-  const subjects = selectedGrade
-    ? getSubjectsByStream(selectedGrade, selectedStream ?? 'GENERAL').slice(0, 6)
-    : [];
+  // Live query for subjects
+  const { data: allSubjects = [], isLoading } = useSubjectsQuery(selectedGrade, selectedStream);
+  const subjects = allSubjects.slice(0, 6);
 
   const gradeLabel = selectedGrade
     ? `Grade ${selectedGrade}${
@@ -110,7 +111,7 @@ export default function HomeScreen() {
         </View>
 
         {/* Subjects */}
-        {subjects.length > 0 && (
+        {selectedGrade && (
           <>
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionTitle}>Your Subjects</Text>
@@ -118,19 +119,23 @@ export default function HomeScreen() {
                 <Text style={styles.sectionLink}>See all</Text>
               </Pressable>
             </View>
-            <FlatList
-              data={subjects}
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              keyExtractor={(item) => item.code}
-              contentContainerStyle={styles.subjectScrollContent}
-              renderItem={({ item }) => (
-                <SubjectCard
-                  subject={item}
-                  onPress={() => router.push('/(tabs)/learn')}
-                />
-              )}
-            />
+            {isLoading ? (
+              <ActivityIndicator color={theme.colors.primary} style={{ marginVertical: 20 }} />
+            ) : (
+              <FlatList
+                data={subjects}
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                keyExtractor={(item) => item.code}
+                contentContainerStyle={styles.subjectScrollContent}
+                renderItem={({ item }) => (
+                  <SubjectCard
+                    subject={item}
+                    onPress={() => router.push('/(tabs)/learn')}
+                  />
+                )}
+              />
+            )}
           </>
         )}
       </ScrollView>
