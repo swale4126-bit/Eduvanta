@@ -204,7 +204,7 @@ export default function LessonReaderScreen() {
             <View style={styles.actionButtonsRow}>
               <Pressable
                 style={styles.contextCard}
-                onPress={() => router.push('/(tabs)/practice')}
+                onPress={() => router.push(`/practice/session?topicId=${lesson.topic?.id}` as any)}
                 accessibilityRole="button"
                 accessibilityLabel="Practice questions for this topic"
               >

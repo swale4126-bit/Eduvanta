@@ -249,6 +249,81 @@ A car starts from rest ($u = 0$) and accelerates uniformly at $2.5\\, m/s^2$ for
             { questionId: q2.id, label: 'D', text: '98.0 m', isCorrect: false },
           ],
         });
+
+        const q3 = await prisma.question.create({
+          data: {
+            topicId: topicRecord.id,
+            prompt: 'A train traveling at 20 m/s decelerates uniformly at 2 m/s² until it comes to a complete stop. How much distance does it cover during deceleration?',
+            difficulty: DifficultyLevel.HARD,
+            explanation: 'Using v² = u² + 2as. Since the train comes to a complete stop, v = 0. Given u = 20 m/s and deceleration a = -2 m/s²: 0 = (20)² + 2(-2)s => 0 = 400 - 4s => 4s = 400 => s = 100 meters.',
+          },
+        });
+
+        await prisma.questionOption.createMany({
+          data: [
+            { questionId: q3.id, label: 'A', text: '50 m', isCorrect: false },
+            { questionId: q3.id, label: 'B', text: '80 m', isCorrect: false },
+            { questionId: q3.id, label: 'C', text: '100 m', isCorrect: true },
+            { questionId: q3.id, label: 'D', text: '200 m', isCorrect: false },
+          ],
+        });
+
+        const q4 = await prisma.question.create({
+          data: {
+            topicId: topicRecord.id,
+            prompt: 'A ball thrown vertically upward reaches its maximum height after 2.5 seconds. What was its initial projection velocity? (Take g = 9.8 m/s²)',
+            difficulty: DifficultyLevel.HARD,
+            explanation: 'At maximum height, the final vertical velocity v = 0. Using v = u - gt: 0 = u - (9.8)(2.5) => u = 24.5 m/s.',
+          },
+        });
+
+        await prisma.questionOption.createMany({
+          data: [
+            { questionId: q4.id, label: 'A', text: '19.6 m/s', isCorrect: false },
+            { questionId: q4.id, label: 'B', text: '24.5 m/s', isCorrect: true },
+            { questionId: q4.id, label: 'C', text: '34.3 m/s', isCorrect: false },
+            { questionId: q4.id, label: 'D', text: '49.0 m/s', isCorrect: false },
+          ],
+        });
+      }
+
+      // Add questions to "Vectors and Scalars"
+      if (top.title === 'Vectors and Scalars') {
+        const qVectors = await prisma.question.create({
+          data: {
+            topicId: topicRecord.id,
+            prompt: 'Which of the following physical quantities is a scalar quantity?',
+            difficulty: DifficultyLevel.EASY,
+            explanation: 'Distance, speed, and time possess only magnitude and no directional component, making them scalar quantities. Velocity, acceleration, and displacement are vectors.',
+          },
+        });
+
+        await prisma.questionOption.createMany({
+          data: [
+            { questionId: qVectors.id, label: 'A', text: 'Velocity', isCorrect: false },
+            { questionId: qVectors.id, label: 'B', text: 'Acceleration', isCorrect: false },
+            { questionId: qVectors.id, label: 'C', text: 'Distance', isCorrect: true },
+            { questionId: qVectors.id, label: 'D', text: 'Displacement', isCorrect: false },
+          ],
+        });
+
+        const qDisp = await prisma.question.create({
+          data: {
+            topicId: topicRecord.id,
+            prompt: 'A car moves 60 km North in 1 hour, then turns and moves 80 km East in 1 hour. What is the magnitude of the car\'s resultant displacement from the starting point?',
+            difficulty: DifficultyLevel.MEDIUM,
+            explanation: 'Displacement is the vector from start to finish. Using the Pythagorean theorem: R = √(60² + 80²) = √(3600 + 6400) = √10000 = 100 km.',
+          },
+        });
+
+        await prisma.questionOption.createMany({
+          data: [
+            { questionId: qDisp.id, label: 'A', text: '140 km', isCorrect: false },
+            { questionId: qDisp.id, label: 'B', text: '100 km', isCorrect: true },
+            { questionId: qDisp.id, label: 'C', text: '70 km', isCorrect: false },
+            { questionId: qDisp.id, label: 'D', text: '20 km', isCorrect: false },
+          ],
+        });
       }
     }
   }

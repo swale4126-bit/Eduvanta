@@ -38,6 +38,9 @@ export default function RootLayout() {
           {/* Lesson reader flow */}
           <Stack.Screen name="lessons" options={{ headerShown: false }} />
 
+          {/* Practice runner & summary flow */}
+          <Stack.Screen name="practice" options={{ headerShown: false }} />
+
           {/* Onboarding flow — outside tabs */}
           <Stack.Screen name="onboarding" options={{ animation: 'fade' }} />
 

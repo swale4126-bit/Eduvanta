@@ -115,7 +115,7 @@ export default function ChapterDetailsScreen() {
                 <View style={styles.topicActionsRow}>
                   <Pressable
                     style={styles.actionChip}
-                    onPress={() => router.push('/(tabs)/practice')}
+                    onPress={() => router.push(`/practice/session?topicId=${topic.id}` as any)}
                     accessibilityRole="button"
                     accessibilityLabel="Practice questions"
                   >
