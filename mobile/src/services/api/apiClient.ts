@@ -1,13 +1,31 @@
 // Centralized Axios API Client for Eduvanta
 
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
+import Constants from 'expo-constants';
 import { getToken } from '../storage/tokenStorage';
 
-const API_BASE_URL =
-  process.env.EXPO_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
+/**
+ * Dynamically resolves the API base URL.
+ * Automatically resolves the computer's LAN IP when running via Expo Go on a physical phone.
+ */
+const resolveApiBaseUrl = (): string => {
+  const envUrl = process.env.EXPO_PUBLIC_API_URL;
+  if (envUrl && !envUrl.includes('localhost')) {
+    return envUrl;
+  }
+
+  // When loaded via Expo on a physical phone, hostUri provides the computer's LAN IP
+  const hostUri = Constants.expoConfig?.hostUri;
+  if (hostUri) {
+    const devMachineIp = hostUri.split(':')[0];
+    return `http://${devMachineIp}:5000/api/v1`;
+  }
+
+  return envUrl || 'http://localhost:5000/api/v1';
+};
 
 export const apiClient = axios.create({
-  baseURL: API_BASE_URL,
+  baseURL: resolveApiBaseUrl(),
   timeout: 10000,
   headers: {
     'Content-Type': 'application/json',
