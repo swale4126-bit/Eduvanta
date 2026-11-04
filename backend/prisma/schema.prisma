@@ -54,6 +54,7 @@ model User {
   flashcards      Flashcard[]
   progress        LessonProgress[]
   attempts        AssessmentAttempt[]
+  examAttempts    ExamAttempt[]
 
   @@index([email])
   @@index([phoneNumber])
@@ -97,6 +98,7 @@ model Subject {
   colorHex    String?     // Primary theme accent for the subject
   orderIndex  Int         @default(0)
   chapters    Chapter[]
+  exams       Exam[]
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
 
@@ -197,6 +199,7 @@ model Question {
   explanation   String            // Step-by-step reasoning
   options       QuestionOption[]
   savedBy       SavedQuestion[]
+  examQuestions ExamQuestion[]
   createdAt     DateTime          @default(now())
   updatedAt     DateTime          @updatedAt
 
@@ -224,6 +227,69 @@ model AssessmentAttempt {
   completedAt DateTime @default(now())
 
   @@index([userId])
+}
+
+model Exam {
+  id              String         @id @default(uuid())
+  title           String
+  code            String         @unique
+  subjectId       String
+  subject         Subject        @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  year            Int?           // e.g. 2015, 2016
+  durationMinutes Int            @default(60)
+  totalMarks      Float          @default(100)
+  passMarks       Float          @default(50)
+  instructions    String?
+  isNationalExam  Boolean        @default(true)
+  examQuestions   ExamQuestion[]
+  attempts        ExamAttempt[]
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  @@index([subjectId])
+}
+
+model ExamQuestion {
+  id         String   @id @default(uuid())
+  examId     String
+  exam       Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  questionId String
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  orderIndex Int      @default(0)
+  marks      Float    @default(1.0)
+
+  @@unique([examId, questionId])
+  @@index([examId])
+}
+
+model ExamAttempt {
+  id           String             @id @default(uuid())
+  userId       String
+  user         User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  examId       String
+  exam         Exam               @relation(fields: [examId], references: [id], onDelete: Cascade)
+  score        Float
+  maxScore     Float
+  percentage   Float
+  passed       Boolean
+  timeSpentSec Int
+  answers      ExamAttemptAnswer[]
+  completedAt  DateTime           @default(now())
+
+  @@index([userId])
+  @@index([examId])
+}
+
+model ExamAttemptAnswer {
+  id             String      @id @default(uuid())
+  attemptId      String
+  attempt        ExamAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  questionId     String
+  selectedOptionId String?
+  isCorrect      Boolean
+  timeSpentSec   Int         @default(0)
+
+  @@index([attemptId])
 }
 
 // ==========================================

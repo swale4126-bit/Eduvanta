@@ -10,7 +10,7 @@ export const createPracticeScreenStyles = (theme: Theme) =>
     },
     header: {
       paddingTop: theme.spacing.xl,
-      paddingBottom: theme.spacing.base,
+      paddingBottom: theme.spacing.sm,
     },
     screenTitle: {
       ...(theme.typography['h1'] as object),
@@ -21,11 +21,41 @@ export const createPracticeScreenStyles = (theme: Theme) =>
       color: theme.colors.textSecondary,
       marginTop: theme.spacing.xxs,
     },
+    // Segment Switch
+    segmentContainer: {
+      flexDirection: 'row',
+      backgroundColor: theme.colors.surface,
+      borderRadius: theme.radius.lg,
+      padding: 4,
+      marginTop: theme.spacing.md,
+      marginBottom: theme.spacing.lg,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+    },
+    segmentButton: {
+      flex: 1,
+      paddingVertical: theme.spacing.sm,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: theme.radius.md,
+    },
+    segmentButtonActive: {
+      backgroundColor: theme.colors.primary,
+    },
+    segmentText: {
+      ...(theme.typography['caption'] as object),
+      fontWeight: '600',
+      color: theme.colors.textSecondary,
+    },
+    segmentTextActive: {
+      color: '#FFFFFF',
+      fontWeight: '700',
+    },
     sectionHeader: {
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
-      marginTop: theme.spacing.xl,
+      marginTop: theme.spacing.md,
       marginBottom: theme.spacing.md,
     },
     sectionTitle: {
@@ -118,6 +148,70 @@ export const createPracticeScreenStyles = (theme: Theme) =>
     },
     recentScore: {
       ...(theme.typography['label'] as object),
+      fontWeight: '700',
+    },
+    // National Exam Cards
+    examCard: {
+      backgroundColor: theme.colors.surface,
+      borderRadius: theme.radius.lg,
+      padding: theme.spacing.lg,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+      marginBottom: theme.spacing.md,
+      gap: theme.spacing.sm,
+      ...(theme.shadows['sm'] as object),
+    },
+    examCardHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'flex-start',
+    },
+    examCardBadge: {
+      backgroundColor: theme.colors.primary + '15',
+      paddingHorizontal: theme.spacing.sm,
+      paddingVertical: 2,
+      borderRadius: theme.radius.full,
+    },
+    examCardBadgeText: {
+      ...(theme.typography['caption'] as object),
+      color: theme.colors.primary,
+      fontWeight: '700',
+    },
+    examCardTitle: {
+      ...(theme.typography['h3'] as object),
+      color: theme.colors.textPrimary,
+      marginTop: 4,
+    },
+    examCardSubject: {
+      ...(theme.typography['caption'] as object),
+      color: theme.colors.textSecondary,
+    },
+    examMetaRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing.md,
+      paddingVertical: theme.spacing.xs,
+    },
+    examMetaItem: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+    },
+    examMetaText: {
+      ...(theme.typography['caption'] as object),
+      color: theme.colors.textSecondary,
+    },
+    examCtaButton: {
+      backgroundColor: theme.colors.primary,
+      borderRadius: theme.radius.md,
+      paddingVertical: theme.spacing.sm,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginTop: 4,
+    },
+    examCtaButtonText: {
+      ...(theme.typography['label'] as object),
+      color: '#FFFFFF',
       fontWeight: '700',
     },
   });

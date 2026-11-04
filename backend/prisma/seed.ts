@@ -8,7 +8,13 @@ const prisma = new PrismaClient();
 async function main() {
   console.log('🌱 Starting Eduvanta Curriculum Database Seeding...');
 
-  // 1. Clear existing curriculum data in proper dependency order
+  // 1. Clear existing curriculum & exam data in proper dependency order
+  await prisma.examAttemptAnswer.deleteMany();
+  await prisma.examAttempt.deleteMany();
+  await prisma.examQuestion.deleteMany();
+  await prisma.exam.deleteMany();
+  await prisma.savedQuestion.deleteMany();
+  await prisma.assessmentAttempt.deleteMany();
   await prisma.questionOption.deleteMany();
   await prisma.question.deleteMany();
   await prisma.lessonProgress.deleteMany();
@@ -329,6 +335,190 @@ A car starts from rest ($u = 0$) and accelerates uniformly at $2.5\\, m/s^2$ for
   }
 
   console.log('✅ Seeded Grade 9 Physics with Chapters, Topics, Rich Lesson, and Practice Questions.');
+
+  // 5. Seed Grade 12 Physics & National Entrance Examinations (EUEE)
+  const grade12Physics = await prisma.subject.findFirstOrThrow({
+    where: { gradeId: createdGrades[12], code: 'PHY-NAT' },
+  });
+
+  const g12Chap1 = await prisma.chapter.create({
+    data: {
+      subjectId: grade12Physics.id,
+      number: 1,
+      title: 'Thermodynamics and Heat Engines',
+      description: 'First and second laws of thermodynamics, entropy, and Carnot efficiency.',
+    },
+  });
+
+  const g12TopicThermo = await prisma.topic.create({
+    data: {
+      chapterId: g12Chap1.id,
+      number: 1,
+      title: 'First Law of Thermodynamics & Carnot Cycles',
+      description: 'Internal energy, isobaric, isochoric, adiabatic processes and efficiency.',
+    },
+  });
+
+  const g12Chap2 = await prisma.chapter.create({
+    data: {
+      subjectId: grade12Physics.id,
+      number: 2,
+      title: 'Electromagnetism & Wave Optics',
+      description: 'Magnetic fields, induction, Maxwell equations, and wave interference.',
+    },
+  });
+
+  const g12TopicEm = await prisma.topic.create({
+    data: {
+      chapterId: g12Chap2.id,
+      number: 1,
+      title: 'Electromagnetic Induction & Faraday\'s Law',
+      description: 'Induced EMF, Lenz\'s law, magnetic flux, and alternating current generators.',
+    },
+  });
+
+  // Create Exam 1: Ethiopian University Entrance Examination (EUEE) — Physics 2016
+  const eueePhysics2016 = await prisma.exam.create({
+    data: {
+      title: 'Ethiopian University Entrance Examination (EUEE) — Physics 2016',
+      code: 'EUEE-PHY-2016',
+      subjectId: grade12Physics.id,
+      year: 2016,
+      durationMinutes: 60,
+      totalMarks: 50,
+      passMarks: 25,
+      isNationalExam: true,
+      instructions: 'Answer all questions. Each question carries equal marks. Choose the single best answer. Calculators are permitted in accordance with MoE examination rules.',
+    },
+  });
+
+  // Questions for EUEE Physics 2016
+  const eueeQ1 = await prisma.question.create({
+    data: {
+      topicId: g12TopicThermo.id,
+      prompt: 'An ideal heat engine operates between temperatures of 600 K and 300 K. What is its maximum theoretical (Carnot) thermodynamic efficiency?',
+      difficulty: DifficultyLevel.HARD,
+      explanation: 'Carnot efficiency is given by $\\eta = 1 - \\frac{T_C}{T_H}$. Here $T_H = 600\\text{ K}$ and $T_C = 300\\text{ K}$, giving $\\eta = 1 - \\frac{300}{600} = 1 - 0.5 = 0.5$ (or 50%).',
+    },
+  });
+  await prisma.questionOption.createMany({
+    data: [
+      { questionId: eueeQ1.id, label: 'A', text: '25%', isCorrect: false },
+      { questionId: eueeQ1.id, label: 'B', text: '50%', isCorrect: true },
+      { questionId: eueeQ1.id, label: 'C', text: '75%', isCorrect: false },
+      { questionId: eueeQ1.id, label: 'D', text: '100%', isCorrect: false },
+    ],
+  });
+
+  const eueeQ2 = await prisma.question.create({
+    data: {
+      topicId: g12TopicThermo.id,
+      prompt: 'During an adiabatic expansion of an ideal gas, the gas does 250 J of work on its surroundings. What is the change in the internal energy (ΔU) of the gas?',
+      difficulty: DifficultyLevel.MEDIUM,
+      explanation: 'From the First Law of Thermodynamics: $\\Delta U = Q - W$. For an adiabatic process, heat transfer $Q = 0$. Therefore, $\\Delta U = 0 - (+250\\text{ J}) = -250\\text{ J}$. The internal energy decreases.',
+    },
+  });
+  await prisma.questionOption.createMany({
+    data: [
+      { questionId: eueeQ2.id, label: 'A', text: '+250 J', isCorrect: false },
+      { questionId: eueeQ2.id, label: 'B', text: '-250 J', isCorrect: true },
+      { questionId: eueeQ2.id, label: 'C', text: '0 J', isCorrect: false },
+      { questionId: eueeQ2.id, label: 'D', text: '+500 J', isCorrect: false },
+    ],
+  });
+
+  const eueeQ3 = await prisma.question.create({
+    data: {
+      topicId: g12TopicEm.id,
+      prompt: 'According to Faraday\'s law of induction, the magnitude of the induced electromotive force (EMF) in a coil is proportional to:',
+      difficulty: DifficultyLevel.MEDIUM,
+      explanation: 'Faraday\'s law states that $\\mathcal{E} = -N \\frac{d\\Phi_B}{dt}$, which is the rate of change of magnetic flux through the circuit over time.',
+    },
+  });
+  await prisma.questionOption.createMany({
+    data: [
+      { questionId: eueeQ3.id, label: 'A', text: 'Total magnetic flux enclosed only', isCorrect: false },
+      { questionId: eueeQ3.id, label: 'B', text: 'Time rate of change of magnetic flux', isCorrect: true },
+      { questionId: eueeQ3.id, label: 'C', text: 'Resistance of the conducting coil', isCorrect: false },
+      { questionId: eueeQ3.id, label: 'D', text: 'Electrostatic capacitance of the wires', isCorrect: false },
+    ],
+  });
+
+  const eueeQ4 = await prisma.question.create({
+    data: {
+      topicId: g12TopicEm.id,
+      prompt: 'A circular coil of 50 turns and area 0.04 m² is placed perpendicular to a magnetic field that changes from 0.2 T to 0.8 T in 0.3 seconds. What is the average induced EMF?',
+      difficulty: DifficultyLevel.HARD,
+      explanation: 'Induced EMF $\\mathcal{E} = N \\cdot \\frac{\\Delta \\Phi}{\\Delta t} = N \\cdot A \\cdot \\frac{\\Delta B}{\\Delta t} = 50 \\times 0.04 \\times \\frac{0.8 - 0.2}{0.3} = 2 \\times 2 = 4\\text{ V}$.',
+    },
+  });
+  await prisma.questionOption.createMany({
+    data: [
+      { questionId: eueeQ4.id, label: 'A', text: '2.0 V', isCorrect: false },
+      { questionId: eueeQ4.id, label: 'B', text: '4.0 V', isCorrect: true },
+      { questionId: eueeQ4.id, label: 'C', text: '8.0 V', isCorrect: false },
+      { questionId: eueeQ4.id, label: 'D', text: '12.0 V', isCorrect: false },
+    ],
+  });
+
+  const eueeQ5 = await prisma.question.create({
+    data: {
+      topicId: g12TopicEm.id,
+      prompt: 'Lenz\'s law is a consequence of which universal conservation principle?',
+      difficulty: DifficultyLevel.EASY,
+      explanation: 'Lenz\'s law states that induced current opposes the change in flux causing it. This ensures mechanical work must be done to generate electrical energy, fulfilling the Law of Conservation of Energy.',
+    },
+  });
+  await prisma.questionOption.createMany({
+    data: [
+      { questionId: eueeQ5.id, label: 'A', text: 'Conservation of Linear Momentum', isCorrect: false },
+      { questionId: eueeQ5.id, label: 'B', text: 'Conservation of Electric Charge', isCorrect: false },
+      { questionId: eueeQ5.id, label: 'C', text: 'Conservation of Energy', isCorrect: true },
+      { questionId: eueeQ5.id, label: 'D', text: 'Conservation of Mass', isCorrect: false },
+    ],
+  });
+
+  // Link questions to Exam 1
+  const examQuestionsData = [
+    { examId: eueePhysics2016.id, questionId: eueeQ1.id, orderIndex: 1, marks: 10 },
+    { examId: eueePhysics2016.id, questionId: eueeQ2.id, orderIndex: 2, marks: 10 },
+    { examId: eueePhysics2016.id, questionId: eueeQ3.id, orderIndex: 3, marks: 10 },
+    { examId: eueePhysics2016.id, questionId: eueeQ4.id, orderIndex: 4, marks: 10 },
+    { examId: eueePhysics2016.id, questionId: eueeQ5.id, orderIndex: 5, marks: 10 },
+  ];
+
+  for (const eq of examQuestionsData) {
+    await prisma.examQuestion.create({ data: eq });
+  }
+
+  // Create Exam 2: Grade 10 National Secondary Model Examination
+  const grade10Physics = await prisma.subject.findFirstOrThrow({
+    where: { gradeId: createdGrades[10], code: 'PHY' },
+  });
+
+  const g10Exam = await prisma.exam.create({
+    data: {
+      title: 'Grade 10 National Secondary Model Examination — Physics',
+      code: 'MODEL-G10-PHY-2024',
+      subjectId: grade10Physics.id,
+      year: 2024,
+      durationMinutes: 45,
+      totalMarks: 30,
+      passMarks: 15,
+      isNationalExam: true,
+      instructions: 'Standard General Secondary Education Model Examination. Answer all 3 questions carefully.',
+    },
+  });
+
+  await prisma.examQuestion.createMany({
+    data: [
+      { examId: g10Exam.id, questionId: eueeQ2.id, orderIndex: 1, marks: 10 },
+      { examId: g10Exam.id, questionId: eueeQ3.id, orderIndex: 2, marks: 10 },
+      { examId: g10Exam.id, questionId: eueeQ5.id, orderIndex: 3, marks: 10 },
+    ],
+  });
+
+  console.log('✅ Seeded Ethiopian University Entrance Examinations (EUEE 2016) and Grade 10 Model Examination.');
   console.log('🎉 Seeding successfully completed!');
 }
 

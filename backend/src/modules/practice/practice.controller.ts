@@ -1,9 +1,10 @@
-// Practice Controller — Request Handlers for Assessments & Practice Sessions
+// Practice Controller — Request Handlers for Assessments, Mock Exams & Practice Sessions
 
 import { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import { practiceService } from './practice.service.js';
-import { DifficultyLevel } from '@prisma/client';
+import { examService } from './exam.service.js';
+import { DifficultyLevel, StreamType } from '@prisma/client';
 
 const evaluateSchema = z.object({
   questionId: z.string().uuid(),
@@ -20,6 +21,17 @@ const submitSessionSchema = z.object({
       timeSpentSec: z.number().nonnegative().optional(),
     })
   ).min(1, 'Session must have at least one answered question'),
+});
+
+const submitExamSchema = z.object({
+  totalTimeSpentSec: z.number().nonnegative(),
+  answers: z.array(
+    z.object({
+      questionId: z.string().uuid(),
+      selectedOptionId: z.string().uuid().optional(),
+      timeSpentSec: z.number().nonnegative().optional(),
+    })
+  ),
 });
 
 export class PracticeController {
@@ -97,6 +109,105 @@ export class PracticeController {
       res.status(200).json({
         success: true,
         message: 'Practice history retrieved successfully',
+        data: history,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // ==========================================
+  // Mock Exams & National Entrance Examination
+  // ==========================================
+
+  async getExams(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const gradeLevel = typeof req.query.gradeLevel === 'string' ? parseInt(req.query.gradeLevel, 10) : undefined;
+      const stream = typeof req.query.stream === 'string' ? (req.query.stream as StreamType) : undefined;
+      const subjectId = typeof req.query.subjectId === 'string' ? req.query.subjectId : undefined;
+      const year = typeof req.query.year === 'string' ? parseInt(req.query.year, 10) : undefined;
+
+      const exams = await examService.getAvailableExams({
+        gradeLevel,
+        stream,
+        subjectId,
+        year,
+      });
+
+      res.status(200).json({
+        success: true,
+        message: 'Available examinations retrieved successfully',
+        data: exams,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getExamDetails(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const examId = String(req.params.examId);
+      const exam = await examService.getExamDetails(examId);
+
+      res.status(200).json({
+        success: true,
+        message: 'Exam details retrieved successfully',
+        data: exam,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async startExam(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const examId = String(req.params.examId);
+      const booklet = await examService.startExam(examId);
+
+      res.status(200).json({
+        success: true,
+        message: 'Exam started successfully',
+        data: booklet,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async submitExam(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const examId = String(req.params.examId);
+      const parsed = submitExamSchema.parse(req.body);
+      const userId = (req as any).user?.id || null;
+
+      const scorecard = await examService.submitExam(userId, examId, parsed);
+
+      res.status(200).json({
+        success: true,
+        message: 'Exam submitted and evaluated successfully',
+        data: scorecard,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getUserExamHistory(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const userId = (req as any).user?.id;
+      if (!userId) {
+        res.status(401).json({
+          success: false,
+          message: 'Authentication required to view exam history',
+        });
+        return;
+      }
+
+      const history = await examService.getUserExamHistory(userId);
+
+      res.status(200).json({
+        success: true,
+        message: 'Exam history retrieved successfully',
         data: history,
       });
     } catch (error) {
