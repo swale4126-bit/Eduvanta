@@ -148,6 +148,26 @@ export const createTutorScreenStyles = (theme: Theme) =>
     sendIcon: {
       fontSize: 18,
     },
+    // Context Banner
+    contextBanner: {
+      backgroundColor: theme.colors.primaryMuted,
+      paddingHorizontal: theme.spacing.screenPadding,
+      paddingVertical: theme.spacing[2],
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      borderBottomWidth: 1,
+      borderBottomColor: theme.colors.primaryLight,
+    },
+    contextBannerText: {
+      ...theme.typography.caption,
+      color: theme.colors.primary,
+      fontWeight: '700',
+      flex: 1,
+    },
+    contextBannerDismiss: {
+      padding: theme.spacing[1],
+    },
     // Attachment bar
     attachmentRow: {
       flexDirection: 'row',

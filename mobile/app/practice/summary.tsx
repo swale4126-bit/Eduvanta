@@ -6,6 +6,7 @@ import { router } from 'expo-router';
 import { ScreenContainer } from '../../src/components/common/ScreenContainer';
 import { useThemeStore } from '../../src/store/useThemeStore';
 import { usePracticeStore } from '../../src/store/usePracticeStore';
+import { useAiTutorStore } from '../../src/store/useAiTutorStore';
 import { createSummaryStyles } from './summary.styles';
 
 export default function PracticeSummaryScreen() {
@@ -61,6 +62,19 @@ export default function PracticeSummaryScreen() {
   };
 
   const handleAskAiAboutMistakes = () => {
+    const firstIncorrect = reviewItems.find((item) => !item.isCorrect);
+    if (firstIncorrect) {
+      const chosenOpt = firstIncorrect.options.find((o) => o.id === firstIncorrect.selectedOptionId);
+      const correctOpt = firstIncorrect.options.find((o) => o.id === firstIncorrect.correctOptionId);
+      useAiTutorStore.getState().setActiveContext({
+        subject: firstIncorrect.subjectName,
+        topicTitle: firstIncorrect.topicTitle,
+        questionPrompt: firstIncorrect.prompt,
+        userAnswer: chosenOpt ? `${chosenOpt.label}. ${chosenOpt.text}` : undefined,
+        correctAnswer: correctOpt ? `${correctOpt.label}. ${correctOpt.text}` : undefined,
+        explanation: firstIncorrect.explanation,
+      });
+    }
     router.push('/(tabs)/tutor');
   };
 

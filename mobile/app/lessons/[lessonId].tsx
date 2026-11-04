@@ -16,6 +16,7 @@ import {
   useLessonProgressStore,
   ReaderFontSize,
 } from '../../src/store/useLessonProgressStore';
+import { useAiTutorStore } from '../../src/store/useAiTutorStore';
 import { LessonContentRenderer } from '../../src/components/content/LessonContentRenderer';
 import { createLessonReaderStyles } from './[lessonId].styles';
 
@@ -217,7 +218,17 @@ export default function LessonReaderScreen() {
 
               <Pressable
                 style={styles.contextCard}
-                onPress={() => router.push('/(tabs)/tutor')}
+                onPress={() => {
+                  useAiTutorStore.getState().setActiveContext({
+                    grade: lesson.topic?.chapter?.subject?.grade?.name,
+                    subject: lesson.topic?.chapter?.subject?.name,
+                    chapterTitle: lesson.topic?.chapter?.title,
+                    topicTitle: lesson.topic?.title,
+                    lessonTitle: lesson.title,
+                    sourceRef: lesson.sourceRef || undefined,
+                  });
+                  router.push('/(tabs)/tutor');
+                }}
                 accessibilityRole="button"
                 accessibilityLabel="Ask AI Tutor about this lesson"
               >

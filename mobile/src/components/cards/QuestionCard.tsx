@@ -6,6 +6,7 @@ import { router } from 'expo-router';
 import { Theme } from '../../theme/lightTheme';
 import { Question, EvaluationResult } from '../../services/api/practiceApi';
 import { usePracticeStore } from '../../store/usePracticeStore';
+import { useAiTutorStore } from '../../store/useAiTutorStore';
 import { createQuestionCardStyles } from './QuestionCard.styles';
 
 interface QuestionCardProps {
@@ -142,6 +143,14 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
           <Pressable
             style={styles.askAiChip}
             onPress={() => {
+              useAiTutorStore.getState().setActiveContext({
+                subject: question.topic?.chapter?.subject?.name,
+                topicTitle: question.topic?.title,
+                questionPrompt: question.prompt,
+                userAnswer: evaluation.selectedOptionLabel ? `Option ${evaluation.selectedOptionLabel}` : undefined,
+                correctAnswer: evaluation.correctOptionLabel ? `Option ${evaluation.correctOptionLabel}` : undefined,
+                explanation: evaluation.explanation,
+              });
               router.push('/(tabs)/tutor');
             }}
             accessibilityRole="button"
