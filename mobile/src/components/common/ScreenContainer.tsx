@@ -1,7 +1,8 @@
 // Reusable ScreenContainer Component with Safe Area Support
 
 import React from 'react';
-import { View, ViewStyle, StatusBar } from 'react-native';
+import { View, ViewStyle } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useThemeStore } from '../../store/useThemeStore';
 import { createScreenContainerStyles } from './ScreenContainer.styles';
@@ -22,10 +23,7 @@ export const ScreenContainer: React.FC<ScreenContainerProps> = ({
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <StatusBar
-        barStyle={isDarkMode ? 'light-content' : 'dark-content'}
-        backgroundColor={theme.colors.background}
-      />
+      <StatusBar style={isDarkMode ? 'light' : 'dark'} />
       <View style={[styles.container, padded && styles.padded, style]}>
         {children}
       </View>

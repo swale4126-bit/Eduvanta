@@ -37,7 +37,7 @@ export default function TabLayout() {
         options={{
           title: 'Home',
           tabBarIcon: ({ color, focused }) => (
-            <TabBarIcon name="home" color={color} focused={focused} />
+            <TabBarIcon name="home" color={color as string} focused={focused} />
           ),
         }}
       />
@@ -46,7 +46,7 @@ export default function TabLayout() {
         options={{
           title: 'Learn',
           tabBarIcon: ({ color, focused }) => (
-            <TabBarIcon name="learn" color={color} focused={focused} />
+            <TabBarIcon name="learn" color={color as string} focused={focused} />
           ),
         }}
       />
@@ -55,7 +55,7 @@ export default function TabLayout() {
         options={{
           title: 'AI Tutor',
           tabBarIcon: ({ color, focused }) => (
-            <TabBarIcon name="tutor" color={color} focused={focused} isCenter />
+            <TabBarIcon name="tutor" color={color as string} focused={focused} isCenter />
           ),
           tabBarLabel: 'AI Tutor',
         }}
@@ -65,7 +65,7 @@ export default function TabLayout() {
         options={{
           title: 'Practice',
           tabBarIcon: ({ color, focused }) => (
-            <TabBarIcon name="practice" color={color} focused={focused} />
+            <TabBarIcon name="practice" color={color as string} focused={focused} />
           ),
         }}
       />
@@ -74,7 +74,7 @@ export default function TabLayout() {
         options={{
           title: 'Profile',
           tabBarIcon: ({ color, focused }) => (
-            <TabBarIcon name="profile" color={color} focused={focused} />
+            <TabBarIcon name="profile" color={color as string} focused={focused} />
           ),
         }}
       />

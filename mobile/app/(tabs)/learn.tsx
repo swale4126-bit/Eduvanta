@@ -50,7 +50,9 @@ export default function LearnScreen() {
         refreshControl={
           <RefreshControl
             refreshing={isRefetching}
-            onRefresh={refetch}
+            onRefresh={() => {
+              refetch();
+            }}
             tintColor={theme.colors.primary}
             colors={[theme.colors.primary]}
           />

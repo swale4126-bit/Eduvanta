@@ -31,7 +31,7 @@ export default function TutorScreen() {
   const styles = React.useMemo(() => createTutorScreenStyles(theme), [theme]);
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<any>(null);
 
   const handleSend = () => {
     const trimmed = input.trim();
