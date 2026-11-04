@@ -44,6 +44,11 @@ coverage/
 build/
 .turbo/
 
+# Educational Content Sources (Large PDF binaries)
+backend/content_sources/**/*.pdf
+backend/content_sources/**/*.epub
+!backend/content_sources/**/README.md
+
 # SQLite local test files
 *.sqlite
 *.sqlite-journal
