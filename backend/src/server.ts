@@ -3,9 +3,12 @@ import { env } from './config/env.js';
 
 const app = createApp();
 
-const server = app.listen(env.PORT, () => {
-  console.log(`🚀 Eduvanta Server running at http://localhost:${env.PORT}`);
-  console.log(`📡 Health endpoint: http://localhost:${env.PORT}/api/v1/health`);
+const server = app.listen(env.PORT, '0.0.0.0', () => {
+  console.log(`🚀 Eduvanta Server running at:`);
+  console.log(`   - Local:    http://localhost:${env.PORT}`);
+  console.log(`   - Network:  http://192.168.137.75:${env.PORT}`);
+  console.log(`   - Hotspot:  http://192.168.137.1:${env.PORT}`);
+  console.log(`📡 Health endpoint: /api/v1/health`);
   console.log(`🌍 Environment: ${env.NODE_ENV}`);
 });
 
