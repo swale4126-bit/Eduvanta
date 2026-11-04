@@ -35,6 +35,9 @@ export default function RootLayout() {
           {/* Curriculum explorer flow */}
           <Stack.Screen name="curriculum" options={{ headerShown: false }} />
 
+          {/* Lesson reader flow */}
+          <Stack.Screen name="lessons" options={{ headerShown: false }} />
+
           {/* Onboarding flow — outside tabs */}
           <Stack.Screen name="onboarding" options={{ animation: 'fade' }} />
 

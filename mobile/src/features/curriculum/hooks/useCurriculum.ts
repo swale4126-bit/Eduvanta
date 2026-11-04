@@ -7,8 +7,10 @@ import {
   BackendGrade,
   BackendSubjectDetails,
   BackendChapterDetails,
+  BackendLessonDetails,
 } from '../../../services/api/curriculumApi';
 import { getSubjectsByStream, SubjectMeta } from '../../../constants/curriculum';
+import { useLessonProgressStore } from '../../../store/useLessonProgressStore';
 
 export const useGradesQuery = () => {
   return useQuery<BackendGrade[]>({
@@ -106,6 +108,32 @@ export const useChapterDetailsQuery = (chapterId: string | null) => {
       }
     },
     enabled: !!chapterId,
+    staleTime: 1000 * 60 * 15,
+  });
+};
+
+export const useLessonDetailsQuery = (lessonId: string | null) => {
+  return useQuery<BackendLessonDetails | null>({
+    queryKey: ['curriculum', 'lessonDetails', lessonId],
+    queryFn: async () => {
+      if (!lessonId) return null;
+      try {
+        const lesson = await curriculumApi.getLesson(lessonId);
+        if (lesson) {
+          // Cache locally for offline resilience
+          useLessonProgressStore.getState().cacheLesson(lesson);
+        }
+        return lesson;
+      } catch (err) {
+        // Fallback to offline cached lesson if available
+        const cached = useLessonProgressStore.getState().cachedLessons[lessonId];
+        if (cached) {
+          return cached;
+        }
+        throw err;
+      }
+    },
+    enabled: !!lessonId,
     staleTime: 1000 * 60 * 15,
   });
 };

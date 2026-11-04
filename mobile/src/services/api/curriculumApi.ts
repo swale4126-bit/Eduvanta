@@ -65,6 +65,13 @@ export interface BackendChapterDetails extends BackendChapter {
   topics: BackendTopicWithLessons[];
 }
 
+export interface BackendLessonSibling {
+  id: string;
+  title: string;
+  orderIndex: number;
+  durationMin: number;
+}
+
 export interface BackendLesson {
   id: string;
   title: string;
@@ -73,7 +80,32 @@ export interface BackendLesson {
   contentBody: string;
   sourceRef: string | null;
   videoUrl: string | null;
+  status?: string;
+  topic?: {
+    id: string;
+    title: string;
+    number: number;
+    chapter?: {
+      id: string;
+      title: string;
+      number: number;
+      subject?: {
+        id: string;
+        name: string;
+        code: string;
+        colorHex: string | null;
+        grade?: {
+          id: string;
+          name: string;
+          level: number;
+        };
+      };
+    };
+    lessons?: BackendLessonSibling[];
+  };
 }
+
+export type BackendLessonDetails = BackendLesson;
 
 export const curriculumApi = {
   getGrades: async (): Promise<BackendGrade[]> => {
@@ -97,8 +129,8 @@ export const curriculumApi = {
     return res.data.data;
   },
 
-  getLesson: async (lessonId: string): Promise<BackendLesson> => {
-    const res = await apiClient.get<{ success: boolean; data: BackendLesson }>(`/curriculum/lessons/${lessonId}`);
+  getLesson: async (lessonId: string): Promise<BackendLessonDetails> => {
+    const res = await apiClient.get<{ success: boolean; data: BackendLessonDetails }>(`/curriculum/lessons/${lessonId}`);
     return res.data.data;
   },
 };

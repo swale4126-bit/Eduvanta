@@ -57,7 +57,7 @@ export default function HomeScreen() {
         {/* Continue Learning */}
         <Pressable
           style={styles.continueCard}
-          onPress={() => router.push('/(tabs)/learn')}
+          onPress={() => router.push('/curriculum/PHY' as any)}
           accessibilityRole="button"
           accessibilityLabel="Continue learning Kinematics"
         >

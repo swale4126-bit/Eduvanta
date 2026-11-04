@@ -174,7 +174,7 @@ export class CurriculumService {
   }
 
   /**
-   * Retrieve single lesson with full content body
+   * Retrieve single lesson with full content body, breadcrumbs, and sibling navigation
    */
   async getLessonById(lessonId: string) {
     return prisma.lesson.findUnique({
@@ -184,7 +184,20 @@ export class CurriculumService {
           include: {
             chapter: {
               include: {
-                subject: true,
+                subject: {
+                  include: {
+                    grade: true,
+                  },
+                },
+              },
+            },
+            lessons: {
+              orderBy: { orderIndex: 'asc' },
+              select: {
+                id: true,
+                title: true,
+                orderIndex: true,
+                durationMin: true,
               },
             },
           },

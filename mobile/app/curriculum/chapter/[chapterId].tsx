@@ -95,8 +95,7 @@ export default function ChapterDetailsScreen() {
                         key={lesson.id}
                         style={styles.lessonItem}
                         onPress={() => {
-                          // Module 7 lesson reader route
-                          router.push(`/(tabs)/learn`);
+                          router.push(`/lessons/${lesson.id}` as any);
                         }}
                         accessibilityRole="button"
                         accessibilityLabel={`Start lesson: ${lesson.title}`}
