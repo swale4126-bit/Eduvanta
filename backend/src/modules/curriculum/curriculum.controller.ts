@@ -82,6 +82,29 @@ export class CurriculumController {
     }
   }
 
+  async getChapterDetails(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const chapterId = Array.isArray(req.params.chapterId) ? req.params.chapterId[0] : req.params.chapterId;
+      const chapter = await curriculumService.getChapterDetails(String(chapterId));
+
+      if (!chapter) {
+        res.status(404).json({
+          success: false,
+          message: `Chapter ${chapterId} not found.`,
+        });
+        return;
+      }
+
+      res.status(200).json({
+        success: true,
+        message: 'Chapter details retrieved successfully',
+        data: chapter,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
   async getTopicLessons(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const topicId = Array.isArray(req.params.topicId) ? req.params.topicId[0] : req.params.topicId;

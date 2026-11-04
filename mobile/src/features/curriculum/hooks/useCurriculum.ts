@@ -1,7 +1,13 @@
 // Curriculum Data Hooks with TanStack Query and Offline Fallback
 
 import { useQuery } from '@tanstack/react-query';
-import { curriculumApi, BackendSubject, BackendGrade } from '../../../services/api/curriculumApi';
+import {
+  curriculumApi,
+  BackendSubject,
+  BackendGrade,
+  BackendSubjectDetails,
+  BackendChapterDetails,
+} from '../../../services/api/curriculumApi';
 import { getSubjectsByStream, SubjectMeta } from '../../../constants/curriculum';
 
 export const useGradesQuery = () => {
@@ -20,7 +26,6 @@ export const useSubjectsQuery = (gradeLevel: number | null, stream: string | nul
 
       try {
         const backendSubjects = await curriculumApi.getSubjects(gradeLevel, stream || undefined);
-        // Map backend entities to SubjectMeta representation
         return backendSubjects.map((s: BackendSubject) => {
           let themeKey = 'physics';
           let icon = '📖';
@@ -53,6 +58,7 @@ export const useSubjectsQuery = (gradeLevel: number | null, stream: string | nul
           }
 
           return {
+            id: s.id,
             code: s.code,
             name: s.name,
             icon,
@@ -67,6 +73,39 @@ export const useSubjectsQuery = (gradeLevel: number | null, stream: string | nul
       }
     },
     enabled: !!gradeLevel,
-    staleTime: 1000 * 60 * 15, // 15 minutes
+    staleTime: 1000 * 60 * 15,
+  });
+};
+
+export const useSubjectDetailsQuery = (subjectIdOrCode: string | null) => {
+  return useQuery<BackendSubjectDetails | null>({
+    queryKey: ['curriculum', 'subjectDetails', subjectIdOrCode],
+    queryFn: async () => {
+      if (!subjectIdOrCode) return null;
+      try {
+        return await curriculumApi.getSubjectDetails(subjectIdOrCode);
+      } catch {
+        // Fallback for offline viewing
+        return null;
+      }
+    },
+    enabled: !!subjectIdOrCode,
+    staleTime: 1000 * 60 * 15,
+  });
+};
+
+export const useChapterDetailsQuery = (chapterId: string | null) => {
+  return useQuery<BackendChapterDetails | null>({
+    queryKey: ['curriculum', 'chapterDetails', chapterId],
+    queryFn: async () => {
+      if (!chapterId) return null;
+      try {
+        return await curriculumApi.getChapterDetails(chapterId);
+      } catch {
+        return null;
+      }
+    },
+    enabled: !!chapterId,
+    staleTime: 1000 * 60 * 15,
   });
 };

@@ -32,6 +32,9 @@ export default function RootLayout() {
           {/* Main app with bottom tabs */}
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
 
+          {/* Curriculum explorer flow */}
+          <Stack.Screen name="curriculum" options={{ headerShown: false }} />
+
           {/* Onboarding flow — outside tabs */}
           <Stack.Screen name="onboarding" options={{ animation: 'fade' }} />
 

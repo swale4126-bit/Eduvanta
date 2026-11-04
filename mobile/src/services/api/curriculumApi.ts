@@ -37,6 +37,16 @@ export interface BackendTopic {
   };
 }
 
+export interface BackendTopicWithLessons extends BackendTopic {
+  lessons: {
+    id: string;
+    title: string;
+    durationMin: number;
+    status: string;
+    orderIndex: number;
+  }[];
+}
+
 export interface BackendChapter {
   id: string;
   title: string;
@@ -48,6 +58,11 @@ export interface BackendChapter {
 export interface BackendSubjectDetails extends BackendSubject {
   grade: BackendGrade;
   chapters: BackendChapter[];
+}
+
+export interface BackendChapterDetails extends BackendChapter {
+  subject: BackendSubject & { grade: BackendGrade };
+  topics: BackendTopicWithLessons[];
 }
 
 export interface BackendLesson {
@@ -72,8 +87,13 @@ export const curriculumApi = {
     return res.data.data;
   },
 
-  getSubjectDetails: async (subjectId: string): Promise<BackendSubjectDetails> => {
-    const res = await apiClient.get<{ success: boolean; data: BackendSubjectDetails }>(`/curriculum/subjects/${subjectId}`);
+  getSubjectDetails: async (subjectIdOrCode: string): Promise<BackendSubjectDetails> => {
+    const res = await apiClient.get<{ success: boolean; data: BackendSubjectDetails }>(`/curriculum/subjects/${subjectIdOrCode}`);
+    return res.data.data;
+  },
+
+  getChapterDetails: async (chapterId: string): Promise<BackendChapterDetails> => {
+    const res = await apiClient.get<{ success: boolean; data: BackendChapterDetails }>(`/curriculum/chapters/${chapterId}`);
     return res.data.data;
   },
 

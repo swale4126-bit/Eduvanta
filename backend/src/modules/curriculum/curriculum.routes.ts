@@ -14,6 +14,9 @@ router.get('/grades/:gradeLevel/subjects', (req, res, next) => curriculumControl
 // /api/v1/curriculum/subjects/:subjectId
 router.get('/subjects/:subjectId', (req, res, next) => curriculumController.getSubjectDetails(req, res, next));
 
+// /api/v1/curriculum/chapters/:chapterId
+router.get('/chapters/:chapterId', (req, res, next) => curriculumController.getChapterDetails(req, res, next));
+
 // /api/v1/curriculum/topics/:topicId/lessons
 router.get('/topics/:topicId/lessons', (req, res, next) => curriculumController.getTopicLessons(req, res, next));
 

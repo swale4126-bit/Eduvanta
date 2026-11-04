@@ -53,11 +53,12 @@ export class CurriculumService {
   }
 
   /**
-   * Retrieve chapters and topics for a subject
+   * Retrieve chapters and topics for a subject (by UUID id or code)
    */
-  async getSubjectDetails(subjectId: string) {
-    return prisma.subject.findUnique({
-      where: { id: subjectId },
+  async getSubjectDetails(subjectIdOrCode: string) {
+    // Check if it's a UUID or subject code
+    let subject = await prisma.subject.findUnique({
+      where: { id: subjectIdOrCode },
       include: {
         grade: true,
         chapters: {
@@ -70,6 +71,64 @@ export class CurriculumService {
                   select: { lessons: true, questions: true },
                 },
               },
+            },
+          },
+        },
+      },
+    });
+
+    if (!subject) {
+      subject = await prisma.subject.findFirst({
+        where: { code: subjectIdOrCode.toUpperCase() },
+        include: {
+          grade: true,
+          chapters: {
+            orderBy: { number: 'asc' },
+            include: {
+              topics: {
+                orderBy: { number: 'asc' },
+                include: {
+                  _count: {
+                    select: { lessons: true, questions: true },
+                  },
+                },
+              },
+            },
+          },
+        },
+      });
+    }
+
+    return subject;
+  }
+
+  /**
+   * Retrieve chapter details including topics and lesson previews
+   */
+  async getChapterDetails(chapterId: string) {
+    return prisma.chapter.findUnique({
+      where: { id: chapterId },
+      include: {
+        subject: {
+          include: {
+            grade: true,
+          },
+        },
+        topics: {
+          orderBy: { number: 'asc' },
+          include: {
+            lessons: {
+              orderBy: { orderIndex: 'asc' },
+              select: {
+                id: true,
+                title: true,
+                durationMin: true,
+                status: true,
+                orderIndex: true,
+              },
+            },
+            _count: {
+              select: { lessons: true, questions: true },
             },
           },
         },

@@ -2,6 +2,7 @@
 // Aligned with Eduvanta Charter §9.2–9.4
 
 export interface SubjectMeta {
+  id?: string;
   code: string;
   name: string;
   icon: string;

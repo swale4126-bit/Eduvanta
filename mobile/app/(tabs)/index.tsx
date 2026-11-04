@@ -131,7 +131,7 @@ export default function HomeScreen() {
                 renderItem={({ item }) => (
                   <SubjectCard
                     subject={item}
-                    onPress={() => router.push('/(tabs)/learn')}
+                    onPress={() => router.push(`/curriculum/${item.id || item.code}` as any)}
                   />
                 )}
               />
