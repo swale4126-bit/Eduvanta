@@ -11,7 +11,8 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:db:push": "prisma db push",
     "prisma:seed": "prisma db seed",
-    "prisma:studio": "prisma studio"
+    "prisma:studio": "prisma studio",
+    "ingest:exam": "tsx src/scripts/ingestExamPair.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
