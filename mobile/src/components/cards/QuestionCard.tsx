@@ -140,6 +140,15 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
 
           <Text style={styles.explanationText}>{evaluation.explanation}</Text>
 
+          {(question.sourceDocument || evaluation.sourceDocument) && (
+            <View style={styles.sourceTag}>
+              <Text>🏛️</Text>
+              <Text style={styles.sourceTagText} numberOfLines={1}>
+                Source: {question.sourceDocument || evaluation.sourceDocument}
+              </Text>
+            </View>
+          )}
+
           <Pressable
             style={styles.askAiChip}
             onPress={() => {

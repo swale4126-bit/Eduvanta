@@ -1,13 +1,14 @@
 // Exam Service — Ethiopian National Entrance Examination (EUEE / ESLCE) & Mock Exam Simulator
 
 import { prisma } from '../../config/prisma.js';
-import { StreamType } from '@prisma/client';
+import { StreamType, ExamType } from '@prisma/client';
 
 export interface ExamListFilters {
   gradeLevel?: number;
   stream?: StreamType;
   subjectId?: string;
   year?: number;
+  examType?: ExamType;
 }
 
 export interface ExamSubmissionAnswer {
@@ -26,12 +27,29 @@ export class ExamService {
    * Get list of national examinations and model tests
    */
   async getAvailableExams(filters: ExamListFilters) {
-    const { gradeLevel, stream, subjectId, year } = filters;
+    const { gradeLevel, stream, subjectId, year, examType } = filters;
 
     const where: any = {};
 
     if (year) {
       where.year = year;
+    }
+
+    if (examType) {
+      where.examType = examType;
+    }
+
+    if (stream && stream !== StreamType.GENERAL) {
+      where.AND = [
+        ...(where.AND || []),
+        {
+          OR: [
+            { stream: stream },
+            { stream: null },
+            { stream: StreamType.GENERAL },
+          ],
+        },
+      ];
     }
 
     if (subjectId) {
@@ -183,6 +201,11 @@ export class ExamService {
                 prompt: true,
                 imageUrl: true,
                 difficulty: true,
+                sourceType: true,
+                sourceDocument: true,
+                sourceExplanationDoc: true,
+                learningObjective: true,
+                prerequisiteTopicIds: true,
                 topic: {
                   select: {
                     id: true,
@@ -215,6 +238,11 @@ export class ExamService {
       prompt: eq.question.prompt,
       imageUrl: eq.question.imageUrl,
       difficulty: eq.question.difficulty,
+      sourceType: eq.question.sourceType,
+      sourceDocument: eq.question.sourceDocument,
+      sourceExplanationDoc: eq.question.sourceExplanationDoc,
+      learningObjective: eq.question.learningObjective,
+      prerequisiteTopicIds: eq.question.prerequisiteTopicIds,
       marks: eq.marks,
       topicTitle: eq.question.topic?.title,
       options: eq.question.options,
@@ -225,10 +253,14 @@ export class ExamService {
       title: exam.title,
       code: exam.code,
       year: exam.year,
+      examType: exam.examType,
+      stream: exam.stream,
       durationMinutes: exam.durationMinutes,
       totalMarks: exam.totalMarks,
       passMarks: exam.passMarks,
       instructions: exam.instructions,
+      originalPdfUrl: exam.originalPdfUrl,
+      answerPdfUrl: exam.answerPdfUrl,
       subject: exam.subject,
       questions,
     };

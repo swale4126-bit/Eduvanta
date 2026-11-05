@@ -18,7 +18,7 @@ import { createExamIdStyles } from './[examId].styles';
 
 export default function ExamDetailsScreen() {
   const router = useRouter();
-  const { examId } = useLocalSearchParams<{ examId: string }>();
+  const { examId, initialMode } = useLocalSearchParams<{ examId: string; initialMode?: 'study' | 'timed' }>();
   const { theme } = useThemeStore();
   const styles = useMemo(() => createExamIdStyles(theme), [theme]);
 
@@ -42,12 +42,12 @@ export default function ExamDetailsScreen() {
     fetchExam();
   }, [examId]);
 
-  const handleStartExam = async () => {
+  const handleStartWithMode = async (mode: 'study' | 'timed') => {
     if (!exam) return;
     setStarting(true);
     try {
       const booklet = await practiceApi.startExam(exam.id);
-      initializeExam(booklet);
+      initializeExam(booklet, mode);
       router.push('/exam/session' as any);
     } catch (err) {
       console.error('Error starting examination:', err);
@@ -56,6 +56,8 @@ export default function ExamDetailsScreen() {
       setStarting(false);
     }
   };
+
+  const isPastExam = exam?.examType === 'PAST_NATIONAL_EXAM';
 
   if (loading) {
     return (
@@ -133,18 +135,42 @@ export default function ExamDetailsScreen() {
               </View>
             </View>
           </View>
+
+          {/* Archived Document Provenance Badges */}
+          {(exam?.originalPdfUrl || exam?.answerPdfUrl) && (
+            <View style={styles.documentsRow}>
+              {exam.originalPdfUrl && (
+                <View style={styles.docBadge}>
+                  <Ionicons name="document-attach-outline" size={14} color={theme.colors.primary} />
+                  <Text style={styles.docBadgeText} numberOfLines={1}>
+                    Original Booklet: {exam.originalPdfUrl}
+                  </Text>
+                </View>
+              )}
+              {exam.answerPdfUrl && (
+                <View style={styles.docBadge}>
+                  <Ionicons name="key-outline" size={14} color={theme.colors.success} />
+                  <Text style={styles.docBadgeText} numberOfLines={1}>
+                    Verified Solutions: {exam.answerPdfUrl}
+                  </Text>
+                </View>
+              )}
+            </View>
+          )}
         </View>
 
         {/* Instructions */}
-        <Text style={styles.sectionTitle}>Official Instructions</Text>
+        <Text style={styles.sectionTitle}>
+          {isPastExam ? 'Past Examination Instructions' : 'Official Instructions'}
+        </Text>
         <View style={styles.instructionsCard}>
           <View style={styles.instructionItem}>
             <View style={styles.instructionNumber}>
               <Text style={styles.instructionNumberText}>1</Text>
             </View>
             <Text style={styles.instructionText}>
-              <Text style={{ fontWeight: '700' }}>Strict Examination Timer: </Text>
-              Once you tap "Begin Examination", the countdown timer begins immediately and cannot be paused.
+              <Text style={{ fontWeight: '700' }}>Strict Answer Confidentiality: </Text>
+              Correct answers and explanations are never revealed beforehand. In Study Mode, answers unlock immediately after you submit each question.
             </Text>
           </View>
 
@@ -153,8 +179,8 @@ export default function ExamDetailsScreen() {
               <Text style={styles.instructionNumberText}>2</Text>
             </View>
             <Text style={styles.instructionText}>
-              <Text style={{ fontWeight: '700' }}>No Instant Answers: </Text>
-              Unlike practice sessions, correct answers are hidden during the test. Your full scorecard will be generated upon final submission.
+              <Text style={{ fontWeight: '700' }}>Official Ministry of Education Papers: </Text>
+              Questions are authentic national entrance examinations extracted directly from Ministry booklets and verified by educators.
             </Text>
           </View>
 
@@ -173,8 +199,8 @@ export default function ExamDetailsScreen() {
               <Text style={styles.instructionNumberText}>4</Text>
             </View>
             <Text style={styles.instructionText}>
-              <Text style={{ fontWeight: '700' }}>Automatic Submission: </Text>
-              If the time expires, your answers will automatically be submitted and evaluated according to Ethiopian university admission criteria.
+              <Text style={{ fontWeight: '700' }}>National University Entrance Rating: </Text>
+              Upon final completion, receive an official scorecard benchmarked against Ethiopian public university cut-off standards.
             </Text>
           </View>
         </View>
@@ -182,9 +208,21 @@ export default function ExamDetailsScreen() {
 
       {/* Start Action Bar */}
       <View style={styles.ctaContainer}>
+        {isPastExam && (
+          <TouchableOpacity
+            style={styles.studyButton}
+            onPress={() => handleStartWithMode('study')}
+            disabled={starting}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="book-outline" size={20} color={theme.colors.secondary} />
+            <Text style={styles.studyButtonText}>Interactive Study (Submit to Check)</Text>
+          </TouchableOpacity>
+        )}
+
         <TouchableOpacity
           style={styles.startButton}
-          onPress={handleStartExam}
+          onPress={() => handleStartWithMode('timed')}
           disabled={starting}
           activeOpacity={0.8}
         >
@@ -193,7 +231,9 @@ export default function ExamDetailsScreen() {
           ) : (
             <>
               <Ionicons name="play-circle-outline" size={22} color="#FFFFFF" />
-              <Text style={styles.startButtonText}>Begin Examination</Text>
+              <Text style={styles.startButtonText}>
+                {isPastExam ? 'Simulate Timed Exam' : 'Begin Examination'}
+              </Text>
             </>
           )}
         </TouchableOpacity>

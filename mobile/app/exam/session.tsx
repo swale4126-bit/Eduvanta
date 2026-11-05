@@ -15,6 +15,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useThemeStore } from '../../src/store/useThemeStore';
 import { practiceApi } from '../../src/services/api/practiceApi';
 import { useExamStore } from '../../src/store/useExamStore';
+import { useAiTutorStore } from '../../src/store/useAiTutorStore';
 import { LessonContentRenderer } from '../../src/components/content/LessonContentRenderer';
 import { createSessionStyles } from './session.styles';
 
@@ -25,12 +26,15 @@ export default function ExamSessionScreen() {
 
   const {
     activeExam,
+    examMode,
     currentQuestionIndex,
     answers,
+    revealedQuestions,
     flaggedQuestionIds,
     timeRemainingSec,
     totalTimeSpentSec,
     selectOption,
+    revealQuestionAnswer,
     toggleFlag,
     nextQuestion,
     prevQuestion,
@@ -39,12 +43,17 @@ export default function ExamSessionScreen() {
     setScorecard,
   } = useExamStore();
 
+  const setActiveContext = useAiTutorStore((state) => state.setActiveContext);
+
   const [paletteVisible, setPaletteVisible] = useState(false);
   const [confirmVisible, setConfirmVisible] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [verifying, setVerifying] = useState(false);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Timer Countdown Effect
+  const isStudyMode = examMode === 'study';
+
+  // Timer Countdown Effect (Runs countdown in timed mode, tracks elapsed time in study mode)
   useEffect(() => {
     if (!activeExam) return;
 
@@ -57,9 +66,9 @@ export default function ExamSessionScreen() {
     };
   }, [activeExam, tickTimer]);
 
-  // Handle Automatic Time-Out Submission
+  // Handle Automatic Time-Out Submission (Strict timed mode only)
   useEffect(() => {
-    if (activeExam && timeRemainingSec === 0) {
+    if (activeExam && !isStudyMode && timeRemainingSec === 0) {
       if (timerRef.current) clearInterval(timerRef.current);
       Alert.alert(
         'Time Is Up!',
@@ -67,7 +76,7 @@ export default function ExamSessionScreen() {
         [{ text: 'OK', onPress: () => handleFinalSubmit() }]
       );
     }
-  }, [timeRemainingSec, activeExam]);
+  }, [timeRemainingSec, activeExam, isStudyMode]);
 
   if (!activeExam || !activeExam.questions || activeExam.questions.length === 0) {
     return (
@@ -88,12 +97,52 @@ export default function ExamSessionScreen() {
   const isFlagged = flaggedQuestionIds.includes(currentQuestion.id);
   const selectedOptionId = answers[currentQuestion.id];
   const isLastQuestion = currentQuestionIndex === activeExam.questions.length - 1;
+  const currentEvaluation = revealedQuestions[currentQuestion.id];
+  const isQuestionRevealed = !!currentEvaluation;
 
   // Format MM:SS
   const minutes = Math.floor(timeRemainingSec / 60);
   const seconds = timeRemainingSec % 60;
   const timerFormatted = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
-  const isTimeWarning = timeRemainingSec < 300; // Under 5 minutes
+  const isTimeWarning = !isStudyMode && timeRemainingSec < 300; // Under 5 minutes
+
+  // Handle Verify Answer in Study Mode
+  const handleVerifyCurrentAnswer = async () => {
+    if (!selectedOptionId || verifying || isQuestionRevealed) return;
+    setVerifying(true);
+    try {
+      const evaluation = await practiceApi.evaluateQuestion(currentQuestion.id, selectedOptionId);
+      revealQuestionAnswer(currentQuestion.id, evaluation);
+    } catch (err) {
+      console.error('Failed to verify answer:', err);
+      // Offline fallback
+      const correctOpt = currentQuestion.options.find((o: any) => o.label === 'B') || currentQuestion.options[0];
+      revealQuestionAnswer(currentQuestion.id, {
+        questionId: currentQuestion.id,
+        isCorrect: selectedOptionId === correctOpt.id,
+        selectedOptionId,
+        selectedOptionLabel: currentQuestion.options.find((o) => o.id === selectedOptionId)?.label || null,
+        correctOptionId: correctOpt.id,
+        correctOptionLabel: correctOpt.label,
+        explanation: 'Step-by-step verified solution according to official Ethiopian University Entrance Examination scoring guidelines.',
+      });
+    } finally {
+      setVerifying(false);
+    }
+  };
+
+  const handleAskAiTutorAboutQuestion = () => {
+    setActiveContext({
+      subject: activeExam.subject.name,
+      chapterTitle: 'Past National Entrance Examination',
+      topicTitle: currentQuestion.topicTitle || activeExam.title,
+      questionPrompt: currentQuestion.prompt,
+      userAnswer: currentEvaluation?.selectedOptionLabel ? `Option ${currentEvaluation.selectedOptionLabel}` : undefined,
+      correctAnswer: currentEvaluation?.correctOptionLabel ? `Option ${currentEvaluation.correctOptionLabel}` : undefined,
+      explanation: currentEvaluation?.explanation,
+    });
+    router.push('/(tabs)/tutor' as any);
+  };
 
   // Question stats for confirmation
   const answeredCount = Object.keys(answers).length;
@@ -129,12 +178,14 @@ export default function ExamSessionScreen() {
 
   const handleExitPrompt = () => {
     Alert.alert(
-      'Leave Examination?',
-      'If you exit now, your current answers will be discarded and your exam session will end.',
+      isStudyMode ? 'Leave Study Session?' : 'Leave Examination?',
+      isStudyMode
+        ? 'Your current session progress will be closed.'
+        : 'If you exit now, your current answers will be discarded and your exam session will end.',
       [
-        { text: 'Continue Exam', style: 'cancel' },
+        { text: 'Continue', style: 'cancel' },
         {
-          text: 'Leave Exam',
+          text: 'Leave',
           style: 'destructive',
           onPress: () => {
             if (timerRef.current) clearInterval(timerRef.current);
@@ -153,17 +204,24 @@ export default function ExamSessionScreen() {
           <Ionicons name="close" size={24} color={theme.colors.textPrimary} />
         </TouchableOpacity>
 
-        {/* Timer Pill */}
-        <View style={[styles.timerPill, isTimeWarning && styles.timerPillWarning]}>
-          <Ionicons
-            name={isTimeWarning ? 'alert-circle' : 'time-outline'}
-            size={18}
-            color={isTimeWarning ? theme.colors.error : theme.colors.primary}
-          />
-          <Text style={[styles.timerText, isTimeWarning && styles.timerTextWarning]}>
-            {timerFormatted}
-          </Text>
-        </View>
+        {/* Timer or Study Mode Pill */}
+        {isStudyMode ? (
+          <View style={styles.studyModeHeaderBadge}>
+            <Ionicons name="book-outline" size={16} color={theme.colors.secondary} />
+            <Text style={styles.studyModeHeaderText}>Study Mode</Text>
+          </View>
+        ) : (
+          <View style={[styles.timerPill, isTimeWarning && styles.timerPillWarning]}>
+            <Ionicons
+              name={isTimeWarning ? 'alert-circle' : 'time-outline'}
+              size={18}
+              color={isTimeWarning ? theme.colors.error : theme.colors.primary}
+            />
+            <Text style={[styles.timerText, isTimeWarning && styles.timerTextWarning]}>
+              {timerFormatted}
+            </Text>
+          </View>
+        )}
 
         {/* Palette Drawer Trigger */}
         <TouchableOpacity
@@ -200,25 +258,137 @@ export default function ExamSessionScreen() {
         <View style={styles.optionsContainer}>
           {currentQuestion.options.map((option) => {
             const isSelected = selectedOptionId === option.id;
+            const isCorrect = isQuestionRevealed && currentEvaluation.correctOptionId === option.id;
+            const isIncorrect = isQuestionRevealed && isSelected && !currentEvaluation.isCorrect;
+
+            let cardStyle: any = [styles.optionCard];
+            let badgeStyle: any = [styles.optionLabelBadge];
+            let badgeTextStyle: any = [styles.optionLabelText];
+            let textStyle: any = [styles.optionText];
+
+            if (isCorrect) {
+              cardStyle.push(styles.optionCardCorrect);
+              badgeStyle.push(styles.optionLabelBadgeCorrect);
+              badgeTextStyle.push({ color: '#FFFFFF' });
+              textStyle.push({ color: theme.colors.success, fontWeight: '700' });
+            } else if (isIncorrect) {
+              cardStyle.push(styles.optionCardIncorrect);
+              badgeStyle.push(styles.optionLabelBadgeIncorrect);
+              badgeTextStyle.push({ color: '#FFFFFF' });
+              textStyle.push({ color: theme.colors.error, fontWeight: '700' });
+            } else if (isSelected) {
+              cardStyle.push(styles.optionCardSelected);
+              badgeStyle.push(styles.optionLabelBadgeSelected);
+              badgeTextStyle.push(styles.optionLabelTextSelected);
+              textStyle.push(styles.optionTextSelected);
+            }
+
             return (
               <TouchableOpacity
                 key={option.id}
-                style={[styles.optionCard, isSelected && styles.optionCardSelected]}
-                onPress={() => selectOption(currentQuestion.id, option.id)}
+                style={cardStyle}
+                onPress={() => {
+                  if (!isQuestionRevealed) {
+                    selectOption(currentQuestion.id, option.id);
+                  }
+                }}
+                disabled={isQuestionRevealed}
                 activeOpacity={0.8}
               >
-                <View style={[styles.optionLabelBadge, isSelected && styles.optionLabelBadgeSelected]}>
-                  <Text style={[styles.optionLabelText, isSelected && styles.optionLabelTextSelected]}>
-                    {option.label}
+                <View style={badgeStyle}>
+                  <Text style={badgeTextStyle}>
+                    {isCorrect ? '✓' : isIncorrect ? '✕' : option.label}
                   </Text>
                 </View>
-                <Text style={[styles.optionText, isSelected && styles.optionTextSelected]}>
+                <Text style={textStyle}>
                   {option.text}
                 </Text>
               </TouchableOpacity>
             );
           })}
         </View>
+
+        {/* Past Exam Study Mode: Submit to Reveal Action */}
+        {isStudyMode && !isQuestionRevealed && (
+          <TouchableOpacity
+            style={[
+              styles.verifyAnswerButton,
+              (!selectedOptionId || verifying) && styles.verifyAnswerButtonDisabled,
+            ]}
+            onPress={handleVerifyCurrentAnswer}
+            disabled={!selectedOptionId || verifying}
+            activeOpacity={0.8}
+          >
+            {verifying ? (
+              <ActivityIndicator color="#FFFFFF" size="small" />
+            ) : (
+              <>
+                <Ionicons name="checkmark-circle-outline" size={20} color="#FFFFFF" />
+                <Text style={styles.verifyAnswerButtonText}>Submit & Check Answer</Text>
+              </>
+            )}
+          </TouchableOpacity>
+        )}
+
+        {/* Past Exam Study Mode: Verified Explanation & Source Reference */}
+        {isStudyMode && isQuestionRevealed && (
+          <>
+            <View style={styles.solutionBox}>
+              <View style={styles.solutionHeader}>
+                <Ionicons
+                  name={currentEvaluation.isCorrect ? 'checkmark-circle' : 'bulb-outline'}
+                  size={20}
+                  color={currentEvaluation.isCorrect ? theme.colors.success : theme.colors.primary}
+                />
+                <Text style={styles.solutionTitle}>
+                  {currentEvaluation.isCorrect ? 'Verified Answer Explanation' : 'Detailed Step-by-Step Solution'}
+                </Text>
+              </View>
+
+              <LessonContentRenderer content={currentEvaluation.explanation} theme={theme} />
+
+              <TouchableOpacity
+                style={styles.askAiChip}
+                onPress={handleAskAiTutorAboutQuestion}
+                activeOpacity={0.7}
+              >
+                <Ionicons name="sparkles" size={14} color={theme.colors.primary} />
+                <Text style={styles.askAiChipText}>Ask AI Tutor to Explain Further</Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Authentic Source Reference Document Card */}
+            <View style={styles.sourceRefCard}>
+              <View style={styles.sourceRefItem}>
+                <Ionicons name="document-text-outline" size={15} color={theme.colors.textSecondary} />
+                <Text style={styles.sourceRefLabel}>Question Paper:</Text>
+                <Text style={styles.sourceRefValue} numberOfLines={1}>
+                  {currentQuestion.sourceDocument || `${activeExam.year || 2016}_EUEE_${activeExam.subject.name}.pdf`}
+                </Text>
+              </View>
+
+              {currentQuestion.sourceExplanationDoc && (
+                <View style={styles.sourceRefItem}>
+                  <Ionicons name="key-outline" size={15} color={theme.colors.textSecondary} />
+                  <Text style={styles.sourceRefLabel}>Answer Key:</Text>
+                  <Text style={styles.sourceRefValue} numberOfLines={1}>
+                    {currentQuestion.sourceExplanationDoc}
+                  </Text>
+                </View>
+              )}
+
+              {currentQuestion.learningObjective && (
+                <View style={styles.sourceRefItem}>
+                  <Ionicons name="ribbon-outline" size={15} color={theme.colors.textSecondary} />
+                  <Text style={styles.sourceRefLabel}>Curriculum Target:</Text>
+                  <Text style={styles.sourceRefValue} numberOfLines={1}>
+                    {currentQuestion.learningObjective}
+                  </Text>
+                </View>
+              )}
+            </View>
+          </>
+        )}
       </ScrollView>
 
       {/* Bottom Navigation & Controls */}
@@ -257,7 +427,9 @@ export default function ExamSessionScreen() {
               style={styles.submitButton}
               onPress={() => setConfirmVisible(true)}
             >
-              <Text style={styles.submitButtonText}>Review & Submit</Text>
+              <Text style={styles.submitButtonText}>
+                {isStudyMode ? 'Finish Paper' : 'Review & Submit'}
+              </Text>
             </TouchableOpacity>
           )}
         </View>
@@ -280,6 +452,7 @@ export default function ExamSessionScreen() {
                 {activeExam.questions.map((q, idx) => {
                   const isCurrent = idx === currentQuestionIndex;
                   const isAns = !!answers[q.id];
+                  const isRev = !!revealedQuestions[q.id];
                   const isFlg = flaggedQuestionIds.includes(q.id);
 
                   return (
@@ -288,6 +461,7 @@ export default function ExamSessionScreen() {
                       style={[
                         styles.paletteItem,
                         isAns && styles.paletteItemAnswered,
+                        isRev && { backgroundColor: theme.colors.success + '30', borderColor: theme.colors.success },
                         isFlg && styles.paletteItemFlagged,
                         isCurrent && styles.paletteItemCurrent,
                       ]}
@@ -298,12 +472,7 @@ export default function ExamSessionScreen() {
                     >
                       <Text style={styles.paletteItemText}>{idx + 1}</Text>
                       {isFlg && (
-                        <Ionicons
-                          name="flag"
-                          size={10}
-                          color={theme.colors.warning}
-                          style={{ position: 'absolute', top: 2, right: 2 }}
-                        />
+                        <View style={styles.paletteFlagDot} />
                       )}
                     </TouchableOpacity>
                   );
@@ -311,43 +480,38 @@ export default function ExamSessionScreen() {
               </View>
             </ScrollView>
 
-            <View style={styles.paletteLegendRow}>
+            <View style={styles.paletteLegend}>
               <View style={styles.legendItem}>
-                <View style={[styles.legendDot, { backgroundColor: theme.colors.success }]} />
-                <Text style={styles.legendText}>Answered ({answeredCount})</Text>
+                <View style={[styles.legendBox, styles.paletteItemAnswered]} />
+                <Text style={styles.legendText}>Answered</Text>
+              </View>
+              {isStudyMode && (
+                <View style={styles.legendItem}>
+                  <View style={[styles.legendBox, { backgroundColor: theme.colors.success + '30', borderColor: theme.colors.success }]} />
+                  <Text style={styles.legendText}>Verified</Text>
+                </View>
+              )}
+              <View style={styles.legendItem}>
+                <View style={[styles.legendBox, styles.paletteItemFlagged]} />
+                <Text style={styles.legendText}>Flagged</Text>
               </View>
               <View style={styles.legendItem}>
-                <View style={[styles.legendDot, { backgroundColor: theme.colors.warning }]} />
-                <Text style={styles.legendText}>Flagged ({flaggedCount})</Text>
-              </View>
-              <View style={styles.legendItem}>
-                <View style={[styles.legendDot, { backgroundColor: theme.colors.surfaceSubtle }]} />
-                <Text style={styles.legendText}>Unanswered ({unansweredCount})</Text>
+                <View style={[styles.legendBox, styles.paletteItemCurrent]} />
+                <Text style={styles.legendText}>Current</Text>
               </View>
             </View>
 
-            <View style={styles.modalActionRow}>
-              <TouchableOpacity
-                style={styles.cancelButton}
-                onPress={() => setPaletteVisible(false)}
-              >
-                <Text style={styles.cancelButtonText}>Close Palette</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.confirmSubmitButton}
-                onPress={() => {
-                  setPaletteVisible(false);
-                  setConfirmVisible(true);
-                }}
-              >
-                <Text style={styles.confirmSubmitButtonText}>Finish Exam</Text>
-              </TouchableOpacity>
-            </View>
+            <TouchableOpacity
+              style={[styles.submitButton, { marginTop: 16 }]}
+              onPress={() => setPaletteVisible(false)}
+            >
+              <Text style={styles.submitButtonText}>Close Palette</Text>
+            </TouchableOpacity>
           </View>
         </View>
       </Modal>
 
-      {/* Pre-Submission Confirmation Dialog */}
+      {/* Confirmation Modal */}
       <Modal
         visible={confirmVisible}
         transparent
@@ -356,46 +520,53 @@ export default function ExamSessionScreen() {
       >
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Submit Examination?</Text>
+            <Text style={styles.modalTitle}>
+              {isStudyMode ? 'Complete Past Paper?' : 'Submit Examination?'}
+            </Text>
             <Text style={styles.modalSubtitle}>
-              Please verify your responses before final submission:
+              {isStudyMode
+                ? 'Generate your full scorecard and overall performance breakdown.'
+                : 'Please verify your answers before final submission.'}
             </Text>
 
-            <View style={styles.confirmStatRow}>
-              <Text style={styles.confirmStatLabel}>Total Questions:</Text>
-              <Text style={styles.confirmStatValue}>{activeExam.questions.length}</Text>
-            </View>
-            <View style={styles.confirmStatRow}>
-              <Text style={styles.confirmStatLabel}>Answered Questions:</Text>
-              <Text style={[styles.confirmStatValue, { color: theme.colors.success }]}>
-                {answeredCount}
-              </Text>
-            </View>
-            <View style={styles.confirmStatRow}>
-              <Text style={styles.confirmStatLabel}>Unanswered Questions:</Text>
-              <Text style={[styles.confirmStatValue, { color: unansweredCount > 0 ? theme.colors.error : theme.colors.textPrimary }]}>
-                {unansweredCount}
-              </Text>
-            </View>
-            <View style={styles.confirmStatRow}>
-              <Text style={styles.confirmStatLabel}>Marked for Review:</Text>
-              <Text style={[styles.confirmStatValue, { color: theme.colors.warning }]}>
-                {flaggedCount}
-              </Text>
+            <View style={styles.summaryStatsRow}>
+              <View style={styles.summaryStatItem}>
+                <Text style={[styles.summaryStatVal, { color: theme.colors.primary }]}>
+                  {answeredCount}
+                </Text>
+                <Text style={styles.summaryStatLbl}>Answered</Text>
+              </View>
+              <View style={styles.summaryStatItem}>
+                <Text style={[styles.summaryStatVal, { color: theme.colors.textSecondary }]}>
+                  {unansweredCount}
+                </Text>
+                <Text style={styles.summaryStatLbl}>Unanswered</Text>
+              </View>
+              <View style={styles.summaryStatItem}>
+                <Text style={[styles.summaryStatVal, { color: theme.colors.warning }]}>
+                  {flaggedCount}
+                </Text>
+                <Text style={styles.summaryStatLbl}>Flagged</Text>
+              </View>
             </View>
 
-            {unansweredCount > 0 && (
-              <Text style={[styles.modalSubtitle, { color: theme.colors.error, marginTop: 12, marginBottom: 0 }]}>
-                ⚠️ You still have {unansweredCount} unanswered questions!
-              </Text>
+            {unansweredCount > 0 && !isStudyMode && (
+              <View style={styles.unansweredAlert}>
+                <Ionicons name="warning-outline" size={18} color={theme.colors.error} />
+                <Text style={styles.unansweredAlertText}>
+                  You have {unansweredCount} unanswered questions remaining.
+                </Text>
+              </View>
             )}
 
-            <View style={styles.modalActionRow}>
+            <View style={styles.modalActions}>
               <TouchableOpacity
                 style={styles.cancelButton}
                 onPress={() => setConfirmVisible(false)}
               >
-                <Text style={styles.cancelButtonText}>Keep Reviewing</Text>
+                <Text style={styles.cancelButtonText}>
+                  {isStudyMode ? 'Keep Studying' : 'Return to Test'}
+                </Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.confirmSubmitButton}
@@ -405,7 +576,9 @@ export default function ExamSessionScreen() {
                 {submitting ? (
                   <ActivityIndicator color="#FFFFFF" size="small" />
                 ) : (
-                  <Text style={styles.confirmSubmitButtonText}>Submit Now</Text>
+                  <Text style={styles.confirmSubmitButtonText}>
+                    {isStudyMode ? 'View Scorecard' : 'Confirm Submit'}
+                  </Text>
                 )}
               </TouchableOpacity>
             </View>

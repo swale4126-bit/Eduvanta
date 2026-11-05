@@ -18,7 +18,11 @@ import { QuestionCard } from '../../src/components/cards/QuestionCard';
 import { createSessionStyles } from './session.styles';
 
 export default function PracticeSessionScreen() {
-  const { topicId, subjectId } = useLocalSearchParams<{ topicId?: string; subjectId?: string }>();
+  const { topicId, subjectId, sourceType } = useLocalSearchParams<{
+    topicId?: string;
+    subjectId?: string;
+    sourceType?: 'TEXTBOOK_EXERCISE' | 'PAST_ENTRANCE_EXAM' | 'AI_GENERATED';
+  }>();
   const { theme } = useThemeStore();
   const styles = React.useMemo(() => createSessionStyles(theme), [theme]);
 
@@ -44,12 +48,13 @@ export default function PracticeSessionScreen() {
     let isMounted = true;
 
     async function loadQuestions() {
-      if (activeQuestions.length === 0 || topicId || subjectId) {
+      if (activeQuestions.length === 0 || topicId || subjectId || sourceType) {
         setIsLoading(true);
         try {
           const fetched = await practiceApi.getQuestions({
             topicId: topicId || undefined,
             subjectId: subjectId || undefined,
+            sourceType: sourceType || undefined,
             limit: 10,
           });
           if (isMounted) {

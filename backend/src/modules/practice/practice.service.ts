@@ -132,6 +132,11 @@ export class PracticeService {
       correctOptionId: correctOption?.id || null,
       correctOptionLabel: correctOption?.label || null,
       explanation: question.explanation,
+      sourceType: question.sourceType,
+      sourceDocument: question.sourceDocument,
+      sourceExplanationDoc: question.sourceExplanationDoc,
+      learningObjective: question.learningObjective,
+      prerequisiteTopicIds: question.prerequisiteTopicIds,
     };
   }
 

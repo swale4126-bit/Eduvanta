@@ -188,5 +188,21 @@ export const createQuestionCardStyles = (theme: Theme) => {
       fontWeight: '700',
       color: theme.colors.primary,
     },
+    sourceTag: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      backgroundColor: theme.colors.surfaceSubtle,
+      paddingHorizontal: theme.spacing[2],
+      paddingVertical: 2,
+      borderRadius: theme.radius.sm,
+      marginTop: 2,
+    },
+    sourceTagText: {
+      ...theme.typography.caption,
+      fontSize: 11,
+      color: theme.colors.textSecondary,
+      fontWeight: '600',
+    },
   });
 };

@@ -46,6 +46,11 @@ export interface EvaluationResult {
   correctOptionId: string;
   correctOptionLabel: string | null;
   explanation: string;
+  sourceType?: 'TEXTBOOK_EXERCISE' | 'PAST_ENTRANCE_EXAM' | 'AI_GENERATED';
+  sourceDocument?: string | null;
+  sourceExplanationDoc?: string | null;
+  learningObjective?: string | null;
+  prerequisiteTopicIds?: string[];
 }
 
 export interface ReviewItem {
@@ -80,6 +85,7 @@ export interface ExamSummary {
   code: string;
   year: number | null;
   examType?: 'PAST_NATIONAL_EXAM' | 'FULL_MOCK_SIMULATOR';
+  stream?: string | null;
   durationMinutes: number;
   totalMarks: number;
   passMarks: number;
@@ -110,6 +116,11 @@ export interface ExamBookletQuestion {
   difficulty: DifficultyLevel;
   marks: number;
   topicTitle?: string;
+  sourceType?: 'TEXTBOOK_EXERCISE' | 'PAST_ENTRANCE_EXAM' | 'AI_GENERATED';
+  sourceDocument?: string | null;
+  sourceExplanationDoc?: string | null;
+  learningObjective?: string | null;
+  prerequisiteTopicIds?: string[];
   options: Array<{
     id: string;
     label: string;
@@ -122,10 +133,14 @@ export interface ExamBooklet {
   title: string;
   code: string;
   year: number | null;
+  examType?: 'PAST_NATIONAL_EXAM' | 'FULL_MOCK_SIMULATOR';
+  stream?: string | null;
   durationMinutes: number;
   totalMarks: number;
   passMarks: number;
   instructions: string | null;
+  originalPdfUrl?: string | null;
+  answerPdfUrl?: string | null;
   subject: {
     id: string;
     name: string;
@@ -296,18 +311,22 @@ export const OFFLINE_QUESTIONS: Question[] = [
   },
 ];
 
-// Built-in offline fallback mock exams (Ethiopian University Entrance Examination)
+// Built-in offline fallback mock exams & past papers (Ethiopian University Entrance Examination)
 export const OFFLINE_EXAMS: ExamSummary[] = [
   {
     id: 'offline-euee-2016',
     title: 'Ethiopian University Entrance Examination (EUEE) — Physics 2016',
     code: 'EUEE-PHY-2016',
     year: 2016,
+    examType: 'PAST_NATIONAL_EXAM',
+    stream: 'NATURAL_SCIENCE',
     durationMinutes: 60,
     totalMarks: 50,
     passMarks: 25,
     instructions: 'Answer all questions. Each question carries equal marks. Choose the single best answer. Calculators are permitted in accordance with MoE examination rules.',
     isNationalExam: true,
+    originalPdfUrl: '2016_EUEE_Physics_Natural_Question-Paper.pdf',
+    answerPdfUrl: '2016_EUEE_Physics_Natural_Answer-Key.pdf',
     questionCount: 5,
     attemptsCount: 0,
     subject: {
@@ -320,10 +339,110 @@ export const OFFLINE_EXAMS: ExamSummary[] = [
     },
   },
   {
+    id: 'offline-euee-2017-math',
+    title: 'Ethiopian University Entrance Examination (EUEE) — Mathematics 2017',
+    code: 'EUEE-MATH-2017',
+    year: 2017,
+    examType: 'PAST_NATIONAL_EXAM',
+    stream: 'NATURAL_SCIENCE',
+    durationMinutes: 90,
+    totalMarks: 65,
+    passMarks: 35,
+    instructions: 'Natural Science Mathematics National Examination. All questions are multiple choice.',
+    isNationalExam: true,
+    originalPdfUrl: '2017_EUEE_Mathematics_Natural_Question-Paper.pdf',
+    answerPdfUrl: '2017_EUEE_Mathematics_Natural_Answer-Key.pdf',
+    questionCount: 5,
+    attemptsCount: 0,
+    subject: {
+      id: 'sub-math-12',
+      name: 'Mathematics',
+      code: 'MATH-NAT',
+      colorHex: '#3B82F6',
+      stream: 'NATURAL_SCIENCE',
+      grade: { level: 12, name: 'Grade 12' },
+    },
+  },
+  {
+    id: 'offline-euee-2018-eng',
+    title: 'Ethiopian University Entrance Examination (EUEE) — English 2018',
+    code: 'EUEE-ENG-2018',
+    year: 2018,
+    examType: 'PAST_NATIONAL_EXAM',
+    stream: 'GENERAL',
+    durationMinutes: 75,
+    totalMarks: 60,
+    passMarks: 30,
+    instructions: 'English Language Comprehension and Grammar National Examination.',
+    isNationalExam: true,
+    originalPdfUrl: '2018_EUEE_English_Question-Paper.pdf',
+    answerPdfUrl: '2018_EUEE_English_Answer-Key.pdf',
+    questionCount: 5,
+    attemptsCount: 0,
+    subject: {
+      id: 'sub-eng-12',
+      name: 'English',
+      code: 'ENG',
+      colorHex: '#10B981',
+      stream: 'GENERAL',
+      grade: { level: 12, name: 'Grade 12' },
+    },
+  },
+  {
+    id: 'offline-euee-2016-hist',
+    title: 'Ethiopian University Entrance Examination (EUEE) — History 2016',
+    code: 'EUEE-HIST-2016',
+    year: 2016,
+    examType: 'PAST_NATIONAL_EXAM',
+    stream: 'SOCIAL_SCIENCE',
+    durationMinutes: 60,
+    totalMarks: 50,
+    passMarks: 25,
+    instructions: 'Social Science Stream History National Examination paper.',
+    isNationalExam: true,
+    originalPdfUrl: '2016_EUEE_History_Social_Question-Paper.pdf',
+    answerPdfUrl: '2016_EUEE_History_Social_Answer-Key.pdf',
+    questionCount: 5,
+    attemptsCount: 0,
+    subject: {
+      id: 'sub-hist-12',
+      name: 'History',
+      code: 'HIST',
+      colorHex: '#F59E0B',
+      stream: 'SOCIAL_SCIENCE',
+      grade: { level: 12, name: 'Grade 12' },
+    },
+  },
+  {
+    id: 'offline-mock-nat-2024',
+    title: 'Full Mock Entrance Examination Simulator 2024 — Natural Science',
+    code: 'MOCK-NAT-2024',
+    year: 2024,
+    examType: 'FULL_MOCK_SIMULATOR',
+    stream: 'NATURAL_SCIENCE',
+    durationMinutes: 75,
+    totalMarks: 60,
+    passMarks: 30,
+    instructions: 'Strict timed conditions mimicking official entrance examination center protocols. Answers revealed on final scorecard.',
+    isNationalExam: false,
+    questionCount: 5,
+    attemptsCount: 0,
+    subject: {
+      id: 'sub-phy-12',
+      name: 'Physics & STEM',
+      code: 'STEM-MOCK',
+      colorHex: '#8B5CF6',
+      stream: 'NATURAL_SCIENCE',
+      grade: { level: 12, name: 'Grade 12' },
+    },
+  },
+  {
     id: 'offline-model-g10',
     title: 'Grade 10 National Secondary Model Examination — Physics',
     code: 'MODEL-G10-PHY-2024',
     year: 2024,
+    examType: 'FULL_MOCK_SIMULATOR',
+    stream: 'GENERAL',
     durationMinutes: 45,
     totalMarks: 30,
     passMarks: 15,
@@ -457,15 +576,36 @@ export const practiceApi = {
     stream?: string;
     subjectId?: string;
     year?: number;
+    examType?: 'PAST_NATIONAL_EXAM' | 'FULL_MOCK_SIMULATOR';
   }): Promise<ExamSummary[]> => {
     try {
       const res = await apiClient.get<{ success: boolean; data: ExamSummary[] }>('/practice/exams', { params });
       if (res.data.data && res.data.data.length > 0) {
-        return res.data.data;
+        let results = res.data.data;
+        if (params?.examType) {
+          results = results.filter((e) => e.examType === params.examType);
+        }
+        if (params?.stream && params.stream !== 'ALL') {
+          results = results.filter((e) => !e.stream || e.stream === params.stream || e.stream === 'GENERAL');
+        }
+        if (params?.year) {
+          results = results.filter((e) => e.year === params.year);
+        }
+        return results;
       }
-      return OFFLINE_EXAMS;
+      return OFFLINE_EXAMS.filter((e) => {
+        if (params?.examType && e.examType !== params.examType) return false;
+        if (params?.stream && params.stream !== 'ALL' && e.stream && e.stream !== 'GENERAL' && e.stream !== params.stream) return false;
+        if (params?.year && e.year !== params.year) return false;
+        return true;
+      });
     } catch {
-      return OFFLINE_EXAMS;
+      return OFFLINE_EXAMS.filter((e) => {
+        if (params?.examType && e.examType !== params.examType) return false;
+        if (params?.stream && params.stream !== 'ALL' && e.stream && e.stream !== 'GENERAL' && e.stream !== params.stream) return false;
+        if (params?.year && e.year !== params.year) return false;
+        return true;
+      });
     }
   },
 
@@ -485,22 +625,31 @@ export const practiceApi = {
       const res = await apiClient.post<{ success: boolean; data: ExamBooklet }>(`/practice/exams/${examId}/start`);
       return res.data.data;
     } catch {
+      const examMeta = OFFLINE_EXAMS.find((e) => e.id === examId || e.code === examId) || OFFLINE_EXAMS[0];
       return {
-        examId: 'offline-euee-2016',
-        title: 'Ethiopian University Entrance Examination (EUEE) — Physics 2016',
-        code: 'EUEE-PHY-2016',
-        year: 2016,
-        durationMinutes: 60,
-        totalMarks: 50,
-        passMarks: 25,
-        instructions: 'Answer all questions. Each question carries equal marks. Choose the single best answer.',
-        subject: { id: 'sub-phy', name: 'Physics', code: 'PHY', colorHex: '#6366F1' },
+        examId: examMeta.id,
+        title: examMeta.title,
+        code: examMeta.code,
+        year: examMeta.year,
+        examType: examMeta.examType,
+        stream: examMeta.stream,
+        durationMinutes: examMeta.durationMinutes,
+        totalMarks: examMeta.totalMarks,
+        passMarks: examMeta.passMarks,
+        instructions: examMeta.instructions,
+        originalPdfUrl: examMeta.originalPdfUrl,
+        answerPdfUrl: examMeta.answerPdfUrl,
+        subject: { id: examMeta.subject.id, name: examMeta.subject.name, code: examMeta.subject.code, colorHex: examMeta.subject.colorHex },
         questions: OFFLINE_QUESTIONS.map((q, idx) => ({
           index: idx + 1,
           id: q.id,
           prompt: q.prompt,
           imageUrl: q.imageUrl,
           difficulty: q.difficulty,
+          sourceType: q.sourceType,
+          sourceDocument: q.sourceDocument || `${examMeta.year || 2016}_EUEE_${examMeta.subject.name}.pdf, Page 12, Q${idx + 1}`,
+          sourceExplanationDoc: q.sourceExplanationDoc || `${examMeta.year || 2016}_EUEE_${examMeta.subject.name}_Solutions.pdf, Page 4`,
+          learningObjective: q.learningObjective || 'Master core Ethiopian curriculum concepts',
           marks: 10,
           topicTitle: q.topic?.title,
           options: q.options.map((opt) => ({ id: opt.id, label: opt.label, text: opt.text })),

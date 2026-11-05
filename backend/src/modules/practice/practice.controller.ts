@@ -4,7 +4,7 @@ import { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import { practiceService } from './practice.service.js';
 import { examService } from './exam.service.js';
-import { DifficultyLevel, StreamType, QuestionSourceType } from '@prisma/client';
+import { DifficultyLevel, StreamType, QuestionSourceType, ExamType } from '@prisma/client';
 
 const evaluateSchema = z.object({
   questionId: z.string().uuid(),
@@ -128,12 +128,14 @@ export class PracticeController {
       const stream = typeof req.query.stream === 'string' ? (req.query.stream as StreamType) : undefined;
       const subjectId = typeof req.query.subjectId === 'string' ? req.query.subjectId : undefined;
       const year = typeof req.query.year === 'string' ? parseInt(req.query.year, 10) : undefined;
+      const examType = typeof req.query.examType === 'string' ? (req.query.examType as ExamType) : undefined;
 
       const exams = await examService.getAvailableExams({
         gradeLevel,
         stream,
         subjectId,
         year,
+        examType,
       });
 
       res.status(200).json({

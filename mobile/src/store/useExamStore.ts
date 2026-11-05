@@ -1,12 +1,16 @@
 // Zustand Store for Ethiopian National Mock Exam Simulator
 
 import { create } from 'zustand';
-import { ExamBooklet, ExamScorecard } from '../services/api/practiceApi';
+import { ExamBooklet, ExamScorecard, EvaluationResult } from '../services/api/practiceApi';
+
+export type ExamRunnerMode = 'study' | 'timed';
 
 interface ExamState {
   activeExam: ExamBooklet | null;
+  examMode: ExamRunnerMode;
   currentQuestionIndex: number;
   answers: Record<string, string>; // questionId -> selectedOptionId
+  revealedQuestions: Record<string, EvaluationResult>; // questionId -> EvaluationResult (study mode)
   flaggedQuestionIds: string[];
   timeRemainingSec: number;
   totalTimeSpentSec: number;
@@ -14,8 +18,10 @@ interface ExamState {
   scorecard: ExamScorecard | null;
 
   // Actions
-  initializeExam: (booklet: ExamBooklet) => void;
+  initializeExam: (booklet: ExamBooklet, mode?: ExamRunnerMode) => void;
+  setExamMode: (mode: ExamRunnerMode) => void;
   selectOption: (questionId: string, optionId: string) => void;
+  revealQuestionAnswer: (questionId: string, evaluation: EvaluationResult) => void;
   toggleFlag: (questionId: string) => void;
   nextQuestion: () => void;
   prevQuestion: () => void;
@@ -28,19 +34,23 @@ interface ExamState {
 
 export const useExamStore = create<ExamState>((set) => ({
   activeExam: null,
+  examMode: 'timed',
   currentQuestionIndex: 0,
   answers: {},
+  revealedQuestions: {},
   flaggedQuestionIds: [],
   timeRemainingSec: 0,
   totalTimeSpentSec: 0,
   isSubmitting: false,
   scorecard: null,
 
-  initializeExam: (booklet: ExamBooklet) =>
+  initializeExam: (booklet: ExamBooklet, mode: ExamRunnerMode = 'timed') =>
     set({
       activeExam: booklet,
+      examMode: mode,
       currentQuestionIndex: 0,
       answers: {},
+      revealedQuestions: {},
       flaggedQuestionIds: [],
       timeRemainingSec: (booklet.durationMinutes || 60) * 60,
       totalTimeSpentSec: 0,
@@ -48,11 +58,21 @@ export const useExamStore = create<ExamState>((set) => ({
       scorecard: null,
     }),
 
+  setExamMode: (mode: ExamRunnerMode) => set({ examMode: mode }),
+
   selectOption: (questionId: string, optionId: string) =>
     set((state) => ({
       answers: {
         ...state.answers,
         [questionId]: optionId,
+      },
+    })),
+
+  revealQuestionAnswer: (questionId: string, evaluation: EvaluationResult) =>
+    set((state) => ({
+      revealedQuestions: {
+        ...state.revealedQuestions,
+        [questionId]: evaluation,
       },
     })),
 
@@ -101,8 +121,10 @@ export const useExamStore = create<ExamState>((set) => ({
   resetExam: () =>
     set({
       activeExam: null,
+      examMode: 'timed',
       currentQuestionIndex: 0,
       answers: {},
+      revealedQuestions: {},
       flaggedQuestionIds: [],
       timeRemainingSec: 0,
       totalTimeSpentSec: 0,
