@@ -150,6 +150,46 @@ export class CurriculumController {
       next(error);
     }
   }
+
+  async getVirtualLabs(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const subjectId = typeof req.query.subjectId === 'string' ? req.query.subjectId : undefined;
+      const topicId = typeof req.query.topicId === 'string' ? req.query.topicId : undefined;
+
+      const labs = await curriculumService.getVirtualLabs(subjectId, topicId);
+
+      res.status(200).json({
+        success: true,
+        message: 'Virtual laboratories retrieved successfully',
+        data: labs,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getVirtualLab(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const labId = Array.isArray(req.params.labId) ? req.params.labId[0] : req.params.labId;
+      const lab = await curriculumService.getVirtualLabById(String(labId));
+
+      if (!lab) {
+        res.status(404).json({
+          success: false,
+          message: `Virtual laboratory ${labId} not found.`,
+        });
+        return;
+      }
+
+      res.status(200).json({
+        success: true,
+        message: 'Virtual laboratory retrieved successfully',
+        data: lab,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
 }
 
 export const curriculumController = new CurriculumController();

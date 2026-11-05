@@ -1,13 +1,14 @@
 // Practice & Assessment Service
 
 import { prisma } from '../../config/prisma.js';
-import { DifficultyLevel } from '@prisma/client';
+import { DifficultyLevel, QuestionSourceType, ContentApprovalStatus } from '@prisma/client';
 
 export interface QuestionFilters {
   topicId?: string;
   chapterId?: string;
   subjectId?: string;
   difficulty?: DifficultyLevel;
+  sourceType?: QuestionSourceType;
   limit?: number;
 }
 
@@ -29,10 +30,16 @@ export class PracticeService {
    * Note: Option `isCorrect` is intentionally hidden so clients cannot inspect answers in advance.
    */
   async getQuestions(filters: QuestionFilters) {
-    const { topicId, chapterId, subjectId, difficulty, limit = 10 } = filters;
+    const { topicId, chapterId, subjectId, difficulty, sourceType, limit = 10 } = filters;
 
-    // Build where clause
-    const where: any = {};
+    // Build where clause — only serve verified approved questions to learners
+    const where: any = {
+      approvalStatus: ContentApprovalStatus.VERIFIED_APPROVED,
+    };
+
+    if (sourceType) {
+      where.sourceType = sourceType;
+    }
 
     if (difficulty) {
       where.difficulty = difficulty;
@@ -59,6 +66,11 @@ export class PracticeService {
         prompt: true,
         imageUrl: true,
         difficulty: true,
+        sourceType: true,
+        sourceDocument: true,
+        sourceExplanationDoc: true,
+        learningObjective: true,
+        prerequisiteTopicIds: true,
         options: {
           select: {
             id: true,

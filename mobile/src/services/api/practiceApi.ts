@@ -16,6 +16,11 @@ export interface Question {
   prompt: string;
   imageUrl: string | null;
   difficulty: DifficultyLevel;
+  sourceType?: 'TEXTBOOK_EXERCISE' | 'PAST_ENTRANCE_EXAM' | 'AI_GENERATED';
+  sourceDocument?: string | null;
+  sourceExplanationDoc?: string | null;
+  learningObjective?: string | null;
+  prerequisiteTopicIds?: string[];
   options: QuestionOption[];
   topic?: {
     id: string;
@@ -74,11 +79,14 @@ export interface ExamSummary {
   title: string;
   code: string;
   year: number | null;
+  examType?: 'PAST_NATIONAL_EXAM' | 'FULL_MOCK_SIMULATOR';
   durationMinutes: number;
   totalMarks: number;
   passMarks: number;
   instructions: string | null;
   isNationalExam: boolean;
+  originalPdfUrl?: string | null;
+  answerPdfUrl?: string | null;
   questionCount: number;
   attemptsCount: number;
   subject: {
@@ -133,6 +141,11 @@ export interface ExamReviewItem {
   prompt: string;
   difficulty: DifficultyLevel;
   topicTitle: string;
+  sourceType?: string;
+  sourceDocument?: string | null;
+  sourceExplanationDoc?: string | null;
+  learningObjective?: string | null;
+  prerequisiteTopicIds?: string[];
   marks: number;
   awardedMarks: number;
   selectedOptionId: string | null;
@@ -335,6 +348,7 @@ export const practiceApi = {
     chapterId?: string;
     subjectId?: string;
     difficulty?: DifficultyLevel;
+    sourceType?: 'TEXTBOOK_EXERCISE' | 'PAST_ENTRANCE_EXAM' | 'AI_GENERATED';
     limit?: number;
   }): Promise<Question[]> => {
     try {

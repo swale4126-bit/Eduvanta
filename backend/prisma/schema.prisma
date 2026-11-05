@@ -99,6 +99,7 @@ model Subject {
   orderIndex  Int         @default(0)
   chapters    Chapter[]
   exams       Exam[]
+  virtualLabs VirtualLab[]
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
 
@@ -129,6 +130,7 @@ model Topic {
   chapter     Chapter     @relation(fields: [chapterId], references: [id], onDelete: Cascade)
   lessons     Lesson[]
   questions   Question[]
+  virtualLabs VirtualLab[]
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
 
@@ -189,21 +191,48 @@ enum DifficultyLevel {
   HARD
 }
 
+enum QuestionSourceType {
+  TEXTBOOK_EXERCISE    // Extracted from official Ethiopian MoE student textbook exercises
+  PAST_ENTRANCE_EXAM   // Historical Ethiopian University Entrance Examination (EUEE/ESLCE) paper
+  AI_GENERATED         // Curriculum-grounded AI generated practice item
+}
+
+enum ContentApprovalStatus {
+  DRAFT                // Raw extracted/generated, awaiting review
+  PENDING_REVIEW       // Paired with explanation and matched to curriculum topic
+  VERIFIED_APPROVED    // Manually verified by owner/educator; active for student learning
+  REJECTED             // Flagged as defective or substandard
+}
+
+enum ExamType {
+  PAST_NATIONAL_EXAM   // Authentic past entrance examination booklet
+  FULL_MOCK_SIMULATOR  // Configurable timed mock test simulator
+}
+
 model Question {
-  id            String            @id @default(uuid())
-  topicId       String
-  topic         Topic             @relation(fields: [topicId], references: [id], onDelete: Cascade)
-  prompt        String            // Question stem
-  imageUrl      String?
-  difficulty    DifficultyLevel   @default(MEDIUM)
-  explanation   String            // Step-by-step reasoning
-  options       QuestionOption[]
-  savedBy       SavedQuestion[]
-  examQuestions ExamQuestion[]
-  createdAt     DateTime          @default(now())
-  updatedAt     DateTime          @updatedAt
+  id                    String                @id @default(uuid())
+  topicId               String
+  topic                 Topic                 @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  prompt                String                // Question stem
+  imageUrl              String?
+  difficulty            DifficultyLevel       @default(MEDIUM)
+  explanation           String                // Step-by-step reasoning
+  sourceType            QuestionSourceType    @default(PAST_ENTRANCE_EXAM)
+  approvalStatus        ContentApprovalStatus @default(VERIFIED_APPROVED)
+  sourceDocument        String?               // e.g. "2016_EUEE_Physics.pdf, Page 12, Q24"
+  sourceExplanationDoc  String?               // e.g. "2016_EUEE_Physics_Solutions.pdf, Page 6"
+  verifiedBy            String?               // Reviewer/Admin name or ID
+  learningObjective     String?               // Ethiopian MoE curriculum competence benchmark
+  prerequisiteTopicIds  String[]              @default([]) // Foundational topics from earlier grades needed
+  options               QuestionOption[]
+  savedBy               SavedQuestion[]
+  examQuestions         ExamQuestion[]
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
 
   @@index([topicId])
+  @@index([sourceType])
+  @@index([approvalStatus])
 }
 
 model QuestionOption {
@@ -236,17 +265,22 @@ model Exam {
   subjectId       String
   subject         Subject        @relation(fields: [subjectId], references: [id], onDelete: Cascade)
   year            Int?           // e.g. 2015, 2016
+  examType        ExamType       @default(PAST_NATIONAL_EXAM)
+  stream          StreamType     @default(GENERAL)
   durationMinutes Int            @default(60)
   totalMarks      Float          @default(100)
   passMarks       Float          @default(50)
   instructions    String?
   isNationalExam  Boolean        @default(true)
+  originalPdfUrl  String?        // Link to archived raw examination PDF booklet
+  answerPdfUrl    String?        // Link to archived official solutions PDF
   examQuestions   ExamQuestion[]
   attempts        ExamAttempt[]
   createdAt       DateTime       @default(now())
   updatedAt       DateTime       @updatedAt
 
   @@index([subjectId])
+  @@index([examType])
 }
 
 model ExamQuestion {
@@ -336,4 +370,27 @@ model Flashcard {
   updatedAt   DateTime @updatedAt
 
   @@index([userId])
+}
+
+// ==========================================
+// 6. Virtual Laboratories & Simulations
+// ==========================================
+
+model VirtualLab {
+  id                 String     @id @default(uuid())
+  title              String
+  subjectId          String
+  subject            Subject    @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  topicId            String?
+  topic              Topic?     @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  templateType       String     // e.g., "PENDULUM", "CIRCUIT", "TITRATION", "RAY_OPTICS", "FREE_FALL"
+  description        String
+  learningObjectives String
+  parametersConfig   Json       // Default variables, ranges, slider steps, constants
+  isVerified         Boolean    @default(true)
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+
+  @@index([subjectId])
+  @@index([topicId])
 }

@@ -205,6 +205,67 @@ export class CurriculumService {
       },
     });
   }
+
+  /**
+   * Retrieve validated virtual laboratories & STEM simulations
+   */
+  async getVirtualLabs(subjectId?: string, topicId?: string) {
+    const where: any = { isVerified: true };
+    if (subjectId) where.subjectId = subjectId;
+    if (topicId) where.topicId = topicId;
+
+    return prisma.virtualLab.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      include: {
+        subject: {
+          select: {
+            id: true,
+            name: true,
+            code: true,
+            colorHex: true,
+          },
+        },
+        topic: {
+          select: {
+            id: true,
+            title: true,
+          },
+        },
+      },
+    });
+  }
+
+  /**
+   * Retrieve single virtual lab by ID
+   */
+  async getVirtualLabById(labId: string) {
+    return prisma.virtualLab.findUnique({
+      where: { id: labId },
+      include: {
+        subject: {
+          select: {
+            id: true,
+            name: true,
+            code: true,
+            colorHex: true,
+            grade: {
+              select: {
+                level: true,
+                name: true,
+              },
+            },
+          },
+        },
+        topic: {
+          select: {
+            id: true,
+            title: true,
+          },
+        },
+      },
+    });
+  }
 }
 
 export const curriculumService = new CurriculumService();

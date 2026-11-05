@@ -23,4 +23,10 @@ router.get('/topics/:topicId/lessons', (req, res, next) => curriculumController.
 // /api/v1/curriculum/lessons/:lessonId
 router.get('/lessons/:lessonId', (req, res, next) => curriculumController.getLesson(req, res, next));
 
+// /api/v1/curriculum/labs
+router.get('/labs', (req, res, next) => curriculumController.getVirtualLabs(req, res, next));
+
+// /api/v1/curriculum/labs/:labId
+router.get('/labs/:labId', (req, res, next) => curriculumController.getVirtualLab(req, res, next));
+
 export const curriculumRoutes = router;

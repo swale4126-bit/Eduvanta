@@ -232,6 +232,20 @@ export default function ExamResultScreen() {
               {/* Question Prompt */}
               <LessonContentRenderer content={item.prompt} theme={theme} />
 
+              {/* Source Document Citation & MoE Objective */}
+              {item.sourceDocument && (
+                <View style={{ marginTop: 8, padding: 6, backgroundColor: theme.colors.surfaceSubtle, borderRadius: 6 }}>
+                  <Text style={{ fontSize: 11, color: theme.colors.textSecondary }}>
+                    📜 <Text style={{ fontWeight: '600' }}>Original Source:</Text> {item.sourceDocument}
+                  </Text>
+                  {item.learningObjective && (
+                    <Text style={{ fontSize: 11, color: theme.colors.primary, marginTop: 2 }}>
+                      🎯 <Text style={{ fontWeight: '600' }}>MoE Objective:</Text> {item.learningObjective}
+                    </Text>
+                  )}
+                </View>
+              )}
+
               {/* Summary of Student Choice vs Correct Choice */}
               <View style={{ marginTop: 12, gap: 4 }}>
                 <Text style={{ ...styles.statLabel, color: theme.colors.textPrimary }}>
