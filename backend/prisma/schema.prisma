@@ -122,17 +122,19 @@ model Chapter {
 }
 
 model Topic {
-  id          String      @id @default(uuid())
-  title       String
-  number      Int
-  description String?
-  chapterId   String
-  chapter     Chapter     @relation(fields: [chapterId], references: [id], onDelete: Cascade)
-  lessons     Lesson[]
-  questions   Question[]
-  virtualLabs VirtualLab[]
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
+  id                    String        @id @default(uuid())
+  title                 String
+  number                Int
+  description           String?
+  chapterId             String
+  chapter               Chapter       @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  prerequisiteTopicIds  String[]      @default([]) // Foundational topics from earlier grades needed
+  learningObjectives    String[]      @default([]) // MoE curriculum competence benchmarks
+  lessons               Lesson[]
+  questions             Question[]
+  virtualLabs           VirtualLab[]
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
 
   @@index([chapterId])
 }

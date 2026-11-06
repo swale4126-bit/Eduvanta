@@ -149,6 +149,16 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
             </View>
           )}
 
+          {((question.prerequisiteTopicIds && question.prerequisiteTopicIds.length > 0) ||
+            (evaluation.prerequisiteTopicIds && evaluation.prerequisiteTopicIds.length > 0)) && (
+            <View style={styles.prereqBox}>
+              <Text style={styles.prereqTitle}>🌱 Grade 9/10 Foundation Prerequisite</Text>
+              <Text style={styles.prereqText}>
+                Builds directly on earlier Ethiopian curriculum concepts (kinematics & energy). Solidify your foundation before advancing!
+              </Text>
+            </View>
+          )}
+
           <Pressable
             style={styles.askAiChip}
             onPress={() => {

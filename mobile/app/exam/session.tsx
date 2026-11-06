@@ -386,6 +386,16 @@ export default function ExamSessionScreen() {
                   </Text>
                 </View>
               )}
+
+              {currentQuestion.prerequisiteTopicIds && currentQuestion.prerequisiteTopicIds.length > 0 && (
+                <View style={[styles.sourceRefItem, { marginTop: 4, paddingTop: 4, borderTopWidth: 1, borderTopColor: theme.colors.border }]}>
+                  <Ionicons name="git-branch-outline" size={15} color={theme.colors.secondary} />
+                  <Text style={[styles.sourceRefLabel, { color: theme.colors.secondary }]}>Foundation Bridge:</Text>
+                  <Text style={[styles.sourceRefValue, { color: theme.colors.secondary }]} numberOfLines={1}>
+                    Grade 9 Core Prerequisite (Kinematics & Work/Energy)
+                  </Text>
+                </View>
+              )}
             </View>
           </>
         )}

@@ -266,6 +266,290 @@ export class CurriculumService {
       },
     });
   }
+
+  /**
+   * Retrieve prerequisite topics for a given topic
+   */
+  async getTopicPrerequisites(topicId: string) {
+    const topic = await prisma.topic.findUnique({
+      where: { id: topicId },
+      include: {
+        chapter: {
+          include: {
+            subject: {
+              include: {
+                grade: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!topic) {
+      throw new Error(`Topic '${topicId}' not found`);
+    }
+
+    if (!topic.prerequisiteTopicIds || topic.prerequisiteTopicIds.length === 0) {
+      return {
+        topic: {
+          id: topic.id,
+          title: topic.title,
+          gradeLevel: topic.chapter.subject.grade.level,
+          subjectName: topic.chapter.subject.name,
+        },
+        prerequisites: [],
+      };
+    }
+
+    const prerequisites = await prisma.topic.findMany({
+      where: {
+        id: { in: topic.prerequisiteTopicIds },
+      },
+      include: {
+        chapter: {
+          include: {
+            subject: {
+              include: {
+                grade: true,
+              },
+            },
+          },
+        },
+        lessons: {
+          take: 1,
+          orderBy: { orderIndex: 'asc' },
+          select: {
+            id: true,
+            title: true,
+          },
+        },
+      },
+    });
+
+    return {
+      topic: {
+        id: topic.id,
+        title: topic.title,
+        gradeLevel: topic.chapter.subject.grade.level,
+        subjectName: topic.chapter.subject.name,
+      },
+      prerequisites: prerequisites.map((p) => ({
+        id: p.id,
+        title: p.title,
+        number: p.number,
+        description: p.description,
+        gradeLevel: p.chapter.subject.grade.level,
+        gradeName: p.chapter.subject.grade.name,
+        subjectName: p.chapter.subject.name,
+        subjectCode: p.chapter.subject.code,
+        chapterNumber: p.chapter.number,
+        chapterTitle: p.chapter.title,
+        firstLessonId: p.lessons[0]?.id || null,
+      })),
+    };
+  }
+
+  /**
+   * Retrieve foundational prerequisite concept bridge for an examination question
+   */
+  async getQuestionPrerequisites(questionId: string) {
+    const question = await prisma.question.findUnique({
+      where: { id: questionId },
+      include: {
+        topic: {
+          include: {
+            chapter: {
+              include: {
+                subject: {
+                  include: {
+                    grade: true,
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!question) {
+      throw new Error(`Question '${questionId}' not found`);
+    }
+
+    const prerequisiteIds = [
+      ...question.prerequisiteTopicIds,
+      ...question.topic.prerequisiteTopicIds,
+    ];
+    const uniqueIds = Array.from(new Set(prerequisiteIds));
+
+    let prerequisites: any[] = [];
+    if (uniqueIds.length > 0) {
+      const found = await prisma.topic.findMany({
+        where: { id: { in: uniqueIds } },
+        include: {
+          chapter: {
+            include: {
+              subject: {
+                include: {
+                  grade: true,
+                },
+              },
+            },
+          },
+          lessons: {
+            take: 1,
+            orderBy: { orderIndex: 'asc' },
+            select: { id: true, title: true },
+          },
+        },
+      });
+
+      prerequisites = found.map((p) => ({
+        id: p.id,
+        title: p.title,
+        number: p.number,
+        description: p.description,
+        gradeLevel: p.chapter.subject.grade.level,
+        gradeName: p.chapter.subject.grade.name,
+        subjectName: p.chapter.subject.name,
+        subjectCode: p.chapter.subject.code,
+        chapterNumber: p.chapter.number,
+        chapterTitle: p.chapter.title,
+        firstLessonId: p.lessons[0]?.id || null,
+      }));
+    }
+
+    const questionGradeLevel = question.topic.chapter.subject.grade.level;
+
+    return {
+      questionId: question.id,
+      prompt: question.prompt,
+      difficulty: question.difficulty,
+      learningObjective: question.learningObjective,
+      sourceType: question.sourceType,
+      sourceDocument: question.sourceDocument,
+      sourceExplanationDoc: question.sourceExplanationDoc,
+      testedConcept: {
+        topicId: question.topic.id,
+        topicTitle: question.topic.title,
+        chapterTitle: question.topic.chapter.title,
+        subjectName: question.topic.chapter.subject.name,
+        gradeLevel: questionGradeLevel,
+      },
+      prerequisites,
+      learningProgressionNotes:
+        prerequisites.length > 0
+          ? `This Grade ${questionGradeLevel} question builds directly on foundational concepts from Grade ${prerequisites.map((p) => p.gradeLevel).join(', ')}. Master these prerequisites to build university entrance problem-solving confidence!`
+          : `Direct curriculum topic under Grade ${questionGradeLevel} ${question.topic.chapter.subject.name}.`,
+    };
+  }
+
+  /**
+   * Determine learner level-appropriateness and scaffolding requirements
+   */
+  async checkQuestionReadiness(userGradeLevel: number, questionId: string) {
+    const questionPrereq = await this.getQuestionPrerequisites(questionId);
+    const targetGrade = questionPrereq.testedConcept.gradeLevel;
+
+    const isDirectLevel = userGradeLevel >= targetGrade;
+    const isLevelAppropriate =
+      isDirectLevel || questionPrereq.prerequisites.some((p: any) => p.gradeLevel <= userGradeLevel);
+
+    let readinessStatus: 'DIRECT_MATCH' | 'SCAFFOLDED_CHALLENGE' | 'PREREQUISITE_REQUIRED' = 'DIRECT_MATCH';
+    let recommendation = 'You are well-prepared for this topic at your grade level.';
+
+    if (userGradeLevel < targetGrade) {
+      if (questionPrereq.prerequisites.some((p: any) => p.gradeLevel <= userGradeLevel)) {
+        readinessStatus = 'SCAFFOLDED_CHALLENGE';
+        recommendation = `Grade 9 Entrance Bridge: This question tests advanced Grade ${targetGrade} concepts, but you have covered the core scientific foundations in Grade ${userGradeLevel}. Review the foundation below before solving!`;
+      } else {
+        readinessStatus = 'PREREQUISITE_REQUIRED';
+        recommendation = `Prerequisite Gap: This question assumes concepts from Grade ${targetGrade}. We recommend mastering Grade ${userGradeLevel} prerequisite lessons first.`;
+      }
+    }
+
+    return {
+      userGradeLevel,
+      targetGradeLevel: targetGrade,
+      isLevelAppropriate,
+      readinessStatus,
+      recommendation,
+      questionPrereq,
+    };
+  }
+
+  /**
+   * 4-Year Progressive Entrance Preparation Roadmaps (Grades 9 -> 12 -> EUEE)
+   */
+  async getProgressionGraph(subjectCodeOrName?: string) {
+    const subjects = await prisma.subject.findMany({
+      where: subjectCodeOrName
+        ? {
+            OR: [
+              { code: { contains: subjectCodeOrName, mode: 'insensitive' } },
+              { name: { contains: subjectCodeOrName, mode: 'insensitive' } },
+            ],
+          }
+        : undefined,
+      include: {
+        grade: true,
+        chapters: {
+          orderBy: { number: 'asc' },
+          include: {
+            topics: {
+              orderBy: { number: 'asc' },
+              select: {
+                id: true,
+                title: true,
+                number: true,
+                prerequisiteTopicIds: true,
+                learningObjectives: true,
+                _count: {
+                  select: { questions: true, lessons: true },
+                },
+              },
+            },
+          },
+        },
+      },
+      orderBy: [{ grade: { level: 'asc' } }, { orderIndex: 'asc' }],
+    });
+
+    const disciplines: Record<string, any[]> = {};
+    for (const sub of subjects) {
+      const baseName = sub.name.split(' ')[0]; // e.g. "Physics"
+      if (!disciplines[baseName]) disciplines[baseName] = [];
+      disciplines[baseName].push({
+        subjectId: sub.id,
+        gradeLevel: sub.grade.level,
+        gradeName: sub.grade.name,
+        stream: sub.stream,
+        code: sub.code,
+        colorHex: sub.colorHex,
+        chapterCount: sub.chapters.length,
+        chapters: sub.chapters.map((ch) => ({
+          id: ch.id,
+          number: ch.number,
+          title: ch.title,
+          topics: ch.topics.map((t) => ({
+            id: t.id,
+            number: t.number,
+            title: t.title,
+            prerequisiteCount: t.prerequisiteTopicIds.length,
+            learningObjectives: t.learningObjectives,
+            questionCount: t._count.questions,
+            lessonCount: t._count.lessons,
+          })),
+        })),
+      });
+    }
+
+    return {
+      title: 'Ethiopian Secondary & University Entrance Examination Concept Progression',
+      disciplines,
+    };
+  }
 }
 
 export const curriculumService = new CurriculumService();

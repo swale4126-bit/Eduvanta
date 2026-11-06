@@ -204,5 +204,26 @@ export const createQuestionCardStyles = (theme: Theme) => {
       color: theme.colors.textSecondary,
       fontWeight: '600',
     },
+    prereqBox: {
+      backgroundColor: theme.colors.surfaceSubtle,
+      borderRadius: theme.radius.md,
+      padding: theme.spacing[2],
+      borderLeftWidth: 3,
+      borderLeftColor: theme.colors.secondary,
+      gap: 2,
+      marginTop: 2,
+    },
+    prereqTitle: {
+      ...theme.typography.caption,
+      fontWeight: '700',
+      color: theme.colors.secondary,
+      fontSize: 11,
+    },
+    prereqText: {
+      ...theme.typography.caption,
+      color: theme.colors.textSecondary,
+      fontSize: 11,
+      lineHeight: 16,
+    },
   });
 };

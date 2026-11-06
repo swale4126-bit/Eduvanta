@@ -190,6 +190,74 @@ export class CurriculumController {
       next(error);
     }
   }
+
+  async getTopicPrerequisites(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const topicId = Array.isArray(req.params.topicId) ? req.params.topicId[0] : req.params.topicId;
+      const data = await curriculumService.getTopicPrerequisites(String(topicId));
+
+      res.status(200).json({
+        success: true,
+        message: 'Topic prerequisites retrieved successfully',
+        data,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getQuestionPrerequisites(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const questionId = Array.isArray(req.params.questionId) ? req.params.questionId[0] : req.params.questionId;
+      const data = await curriculumService.getQuestionPrerequisites(String(questionId));
+
+      res.status(200).json({
+        success: true,
+        message: 'Question foundational prerequisites retrieved successfully',
+        data,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async checkReadiness(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const { userGradeLevel, questionId } = req.body;
+      if (!userGradeLevel || !questionId) {
+        res.status(400).json({
+          success: false,
+          message: 'userGradeLevel (number) and questionId (string) are required in request body.',
+        });
+        return;
+      }
+
+      const data = await curriculumService.checkQuestionReadiness(Number(userGradeLevel), String(questionId));
+
+      res.status(200).json({
+        success: true,
+        message: 'Readiness check completed',
+        data,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getProgressionGraph(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const subject = typeof req.query.subject === 'string' ? req.query.subject : undefined;
+      const data = await curriculumService.getProgressionGraph(subject);
+
+      res.status(200).json({
+        success: true,
+        message: 'Concept progression graph retrieved successfully',
+        data,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
 }
 
 export const curriculumController = new CurriculumController();

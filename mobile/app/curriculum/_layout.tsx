@@ -17,6 +17,7 @@ export default function CurriculumLayout() {
     >
       <Stack.Screen name="[subjectId]" options={{ headerShown: false }} />
       <Stack.Screen name="chapter/[chapterId]" options={{ headerShown: false }} />
+      <Stack.Screen name="progression" options={{ headerShown: false }} />
     </Stack>
   );
 }

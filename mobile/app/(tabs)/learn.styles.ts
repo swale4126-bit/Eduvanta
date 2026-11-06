@@ -87,4 +87,43 @@ export const createLearnScreenStyles = (theme: Theme) =>
       fontWeight: '600',
       marginTop: theme.spacing.sm,
     },
+    // 4-Year University Entrance Progression Bridge Banner
+    progressionBanner: {
+      backgroundColor: theme.colors.primary + '10',
+      borderWidth: 1.5,
+      borderColor: theme.colors.primary + '30',
+      borderRadius: theme.radius.lg,
+      padding: theme.spacing.md,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing.md,
+      marginTop: theme.spacing.md,
+      ...(theme.shadows['sm'] as object),
+    },
+    progressionIconContainer: {
+      width: 42,
+      height: 42,
+      borderRadius: theme.radius.md,
+      backgroundColor: theme.colors.primary,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    progressionContent: {
+      flex: 1,
+    },
+    progressionTitle: {
+      ...(theme.typography['label'] as object),
+      color: theme.colors.textPrimary,
+      fontWeight: '700',
+    },
+    progressionSubtitle: {
+      ...(theme.typography['caption'] as object),
+      color: theme.colors.textSecondary,
+      marginTop: 2,
+    },
+    progressionArrow: {
+      ...(theme.typography['label'] as object),
+      color: theme.colors.primary,
+      fontWeight: '700',
+    },
   });

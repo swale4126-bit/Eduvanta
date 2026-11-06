@@ -10,6 +10,7 @@ import {
   RefreshControl,
 } from 'react-native';
 import { router } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import { ScreenContainer } from '../../src/components/common/ScreenContainer';
 import { SubjectCard } from '../../src/components/cards/SubjectCard';
 import { useThemeStore } from '../../src/store/useThemeStore';
@@ -99,6 +100,25 @@ export default function LearnScreen() {
           <Pressable style={styles.searchBar} accessibilityRole="search">
             <Text style={styles.searchIcon}>🔍</Text>
             <Text style={styles.searchPlaceholder}>Search lessons, topics, chapters…</Text>
+          </Pressable>
+
+          {/* 4-Year University Entrance Progression Bridge Banner */}
+          <Pressable
+            style={styles.progressionBanner}
+            onPress={() => router.push('/curriculum/progression' as any)}
+            accessibilityRole="button"
+            accessibilityLabel="View 4-Year University Entrance Progression Roadmap"
+          >
+            <View style={styles.progressionIconContainer}>
+              <Ionicons name="git-network-outline" size={22} color="#FFFFFF" />
+            </View>
+            <View style={styles.progressionContent}>
+              <Text style={styles.progressionTitle}>Entrance Preparation Roadmap</Text>
+              <Text style={styles.progressionSubtitle}>
+                See how Grade 9 concepts connect to the University Entrance Exam
+              </Text>
+            </View>
+            <Text style={styles.progressionArrow}>→</Text>
           </Pressable>
         </View>
 

@@ -29,4 +29,20 @@ router.get('/labs', (req, res, next) => curriculumController.getVirtualLabs(req,
 // /api/v1/curriculum/labs/:labId
 router.get('/labs/:labId', (req, res, next) => curriculumController.getVirtualLab(req, res, next));
 
+// ==========================================
+// Grade 9-12 Concept Progression & Prerequisites
+// ==========================================
+
+// /api/v1/curriculum/progression/graph
+router.get('/progression/graph', (req, res, next) => curriculumController.getProgressionGraph(req, res, next));
+
+// /api/v1/curriculum/topics/:topicId/prerequisites
+router.get('/topics/:topicId/prerequisites', (req, res, next) => curriculumController.getTopicPrerequisites(req, res, next));
+
+// /api/v1/curriculum/questions/:questionId/prerequisites
+router.get('/questions/:questionId/prerequisites', (req, res, next) => curriculumController.getQuestionPrerequisites(req, res, next));
+
+// /api/v1/curriculum/check-readiness
+router.post('/check-readiness', (req, res, next) => curriculumController.checkReadiness(req, res, next));
+
 export const curriculumRoutes = router;

@@ -368,6 +368,11 @@ A car starts from rest ($u = 0$) and accelerates uniformly at $2.5\\, m/s^2$ for
       number: 1,
       title: 'First Law of Thermodynamics & Carnot Cycles',
       description: 'Internal energy, isobaric, isochoric, adiabatic processes and efficiency.',
+      prerequisiteTopicIds: g9KinematicsTopicId ? [g9KinematicsTopicId] : [],
+      learningObjectives: [
+        'Apply First Law of Thermodynamics to heat engines',
+        'Calculate Carnot thermodynamic cycle efficiency',
+      ],
     },
   });
 
@@ -386,6 +391,11 @@ A car starts from rest ($u = 0$) and accelerates uniformly at $2.5\\, m/s^2$ for
       number: 1,
       title: 'Electromagnetic Induction & Faraday\'s Law',
       description: 'Induced EMF, Lenz\'s law, magnetic flux, and alternating current generators.',
+      prerequisiteTopicIds: g9KinematicsTopicId ? [g9KinematicsTopicId] : [],
+      learningObjectives: [
+        'Apply Faraday Law of induction to time-varying magnetic flux',
+        'Determine direction of induced currents using Lenz principle',
+      ],
     },
   });
 
