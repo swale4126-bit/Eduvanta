@@ -120,6 +120,25 @@ export default function LearnScreen() {
             </View>
             <Text style={styles.progressionArrow}>→</Text>
           </Pressable>
+
+          {/* Virtual Science & Economics Laboratories Banner */}
+          <Pressable
+            style={styles.labsBanner}
+            onPress={() => router.push('/labs' as any)}
+            accessibilityRole="button"
+            accessibilityLabel="Open Virtual Science and Economics Laboratories"
+          >
+            <View style={styles.labsIconContainer}>
+              <Ionicons name="flask-outline" size={22} color="#FFFFFF" />
+            </View>
+            <View style={styles.labsContent}>
+              <Text style={styles.labsTitle}>Textbook Virtual Laboratories</Text>
+              <Text style={styles.labsSubtitle}>
+                Simulate verified STEM & Economics experiments from your textbooks
+              </Text>
+            </View>
+            <Text style={styles.labsArrow}>→</Text>
+          </Pressable>
         </View>
 
         {isLoading ? (

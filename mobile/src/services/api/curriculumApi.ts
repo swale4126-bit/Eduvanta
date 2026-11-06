@@ -182,6 +182,27 @@ export interface ProgressionGraphResponse {
   disciplines: Record<string, ProgressionStage[]>;
 }
 
+export interface VirtualLabItem {
+  id: string;
+  title: string;
+  templateType: 'PENDULUM' | 'CIRCUIT' | 'TITRATION' | 'ENZYME_KINETICS' | 'MARKET_EQUILIBRIUM';
+  description: string;
+  learningObjectives: string | null;
+  parametersConfig: any;
+  isVerified: boolean;
+  subject: {
+    id: string;
+    name: string;
+    code: string;
+    colorHex: string | null;
+    grade?: { level: number; name: string };
+  };
+  topic?: {
+    id: string;
+    title: string;
+  } | null;
+}
+
 export const curriculumApi = {
   getGrades: async (): Promise<BackendGrade[]> => {
     const res = await apiClient.get<{ success: boolean; data: BackendGrade[] }>('/curriculum/grades');
@@ -218,7 +239,7 @@ export const curriculumApi = {
     } catch {
       return {
         questionId,
-        prompt: 'Physics question',
+        prompt: 'Curriculum question',
         difficulty: 'MEDIUM',
         learningObjective: 'Master secondary curriculum concepts',
         testedConcept: {
@@ -386,6 +407,111 @@ export const curriculumApi = {
           ],
         },
       };
+    }
+  },
+
+  getVirtualLabs: async (subjectId?: string, topicId?: string): Promise<VirtualLabItem[]> => {
+    try {
+      const params = new URLSearchParams();
+      if (subjectId) params.append('subjectId', subjectId);
+      if (topicId) params.append('topicId', topicId);
+      const queryStr = params.toString() ? `?${params.toString()}` : '';
+      const res = await apiClient.get<{ success: boolean; data: VirtualLabItem[] }>(`/curriculum/labs${queryStr}`);
+      return res.data.data;
+    } catch {
+      return [
+        {
+          id: 'lab-pendulum',
+          title: 'Simple Harmonic Motion: Interactive Pendulum Simulation',
+          templateType: 'PENDULUM',
+          description: 'Investigate how pendulum length, bob mass, and planetary gravitational acceleration govern the period of oscillation T = 2π√(L/g).',
+          learningObjectives: 'Confirm independence of period from mass and verify the square root relation between period and length.',
+          parametersConfig: {
+            lengthMeters: { default: 1.0, min: 0.1, max: 2.5, step: 0.1, unit: 'm' },
+            massKg: { default: 0.5, min: 0.1, max: 3.0, step: 0.1, unit: 'kg' },
+            gravity: { default: 9.8, options: [{ name: 'Earth', g: 9.8 }, { name: 'Moon', g: 1.62 }, { name: 'Jupiter', g: 24.79 }, { name: 'Mars', g: 3.7 }] },
+            initialAngleDeg: { default: 15, min: 5, max: 30, step: 1, unit: '°' },
+          },
+          isVerified: true,
+          subject: { id: 'sub-phy-9', name: 'Physics', code: 'PHY', colorHex: '#6366F1', grade: { level: 9, name: 'Grade 9' } },
+          topic: { id: 'top-uniform-acc', title: 'Uniform Acceleration & Harmonic Oscillations' },
+        },
+        {
+          id: 'lab-circuit',
+          title: 'Ohm’s Law & DC Resistor Circuit Lab',
+          templateType: 'CIRCUIT',
+          description: 'Construct a closed direct-current circuit to verify the fundamental relationship between voltage, current, and electrical resistance V = IR.',
+          learningObjectives: 'Measure potential difference and current to compute unknown resistance and analyze power dissipation P = I²R.',
+          parametersConfig: {
+            voltageVolts: { default: 9.0, min: 1.0, max: 24.0, step: 0.5, unit: 'V' },
+            resistorOhms: { default: 100, min: 10, max: 1000, step: 10, unit: 'Ω' },
+            temperatureKelvin: { default: 293, min: 250, max: 373, step: 5, unit: 'K' },
+          },
+          isVerified: true,
+          subject: { id: 'sub-phy-10', name: 'Physics', code: 'PHY', colorHex: '#6366F1', grade: { level: 10, name: 'Grade 10' } },
+          topic: { id: 'top-circuit', title: 'Electric Circuits & Ohm’s Law' },
+        },
+        {
+          id: 'lab-titration',
+          title: 'Acid-Base Neutralization Titration & pH Curve',
+          templateType: 'TITRATION',
+          description: 'Titrate 0.1 M HCl against NaOH to generate the full sigmoidal pH titration curve and observe indicator color transition at equivalence.',
+          learningObjectives: 'Determine analyte concentration from titrant volume and analyze the steep equivalence point buffering inflection.',
+          parametersConfig: {
+            acidVolumeMl: { default: 25.0, min: 10.0, max: 50.0, step: 1.0, unit: 'mL' },
+            acidMolarity: { default: 0.1, min: 0.01, max: 1.0, step: 0.01, unit: 'M' },
+            baseMolarity: { default: 0.1, min: 0.01, max: 1.0, step: 0.01, unit: 'M' },
+            indicator: { default: 'Phenolphthalein', options: [{ name: 'Phenolphthalein', pKa: 9.3 }, { name: 'Methyl Orange', pKa: 3.7 }, { name: 'Bromothymol Blue', pKa: 7.0 }] },
+          },
+          isVerified: true,
+          subject: { id: 'sub-chem-12', name: 'Chemistry', code: 'CHEM-NAT', colorHex: '#EC4899', grade: { level: 12, name: 'Grade 12' } },
+          topic: { id: 'top-titration', title: 'Acid-Base Equilibria & Titrations' },
+        },
+        {
+          id: 'lab-enzyme',
+          title: 'Enzyme Catalysis & Reaction Kinetics Lab',
+          templateType: 'ENZYME_KINETICS',
+          description: 'Simulate catalase breakdown of hydrogen peroxide (H₂O₂) under varying temperatures, pH environments, and substrate concentrations.',
+          learningObjectives: 'Model the optimum temperature of human enzymes (37°C), observe thermal denaturation, and verify Michaelis-Menten saturation.',
+          parametersConfig: {
+            temperatureCelsius: { default: 37, min: 0, max: 80, step: 1, unit: '°C' },
+            pHLevel: { default: 7.0, min: 2.0, max: 12.0, step: 0.5, unit: 'pH' },
+            substrateConcentrationMm: { default: 10, min: 1, max: 50, step: 2, unit: 'mM' },
+            inhibitorPresent: { default: false, type: 'boolean' },
+          },
+          isVerified: true,
+          subject: { id: 'sub-bio-12', name: 'Biology', code: 'BIO-NAT', colorHex: '#10B981', grade: { level: 12, name: 'Grade 12' } },
+          topic: { id: 'top-enzyme', title: 'Enzyme Kinetics & Catalytic Mechanisms' },
+        },
+        {
+          id: 'lab-equilibrium',
+          title: 'Market Equilibrium & Price Elasticity Simulator',
+          templateType: 'MARKET_EQUILIBRIUM',
+          description: 'Manipulate market supply, consumer income, and production costs to visualize dynamic price adjustments, shortages, and consumer surplus.',
+          learningObjectives: 'Understand market clearing price formation and the distortionary consequences of binding price ceilings and price floors.',
+          parametersConfig: {
+            demandShift: { default: 0, min: -50, max: 50, step: 5, unit: '%' },
+            supplyShift: { default: 0, min: -50, max: 50, step: 5, unit: '%' },
+            priceCeilingEnabled: { default: false, type: 'boolean' },
+            priceCeilingValue: { default: 15, min: 5, max: 40, step: 1, unit: 'ETB' },
+          },
+          isVerified: true,
+          subject: { id: 'sub-econ-9', name: 'Economics', code: 'ECON', colorHex: '#EAB308', grade: { level: 9, name: 'Grade 9' } },
+          topic: { id: 'top-equilibrium', title: 'Market Equilibrium: Supply & Demand' },
+        },
+      ];
+    }
+  },
+
+  getVirtualLabById: async (labId: string): Promise<VirtualLabItem> => {
+    try {
+      const res = await apiClient.get<{ success: boolean; data: VirtualLabItem }>(`/curriculum/labs/${labId}`);
+      return res.data.data;
+    } catch {
+      const all = await curriculumApi.getVirtualLabs();
+      const match = all.find((l) => l.id === labId);
+      if (match) return match;
+      return all[0];
     }
   },
 };

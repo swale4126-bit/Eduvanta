@@ -126,4 +126,43 @@ export const createLearnScreenStyles = (theme: Theme) =>
       color: theme.colors.primary,
       fontWeight: '700',
     },
+    // Virtual Labs Banner
+    labsBanner: {
+      backgroundColor: '#312E8112',
+      borderWidth: 1.5,
+      borderColor: '#312E8130',
+      borderRadius: theme.radius.lg,
+      padding: theme.spacing.md,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing.md,
+      marginTop: theme.spacing.sm,
+      ...(theme.shadows['sm'] as object),
+    },
+    labsIconContainer: {
+      width: 42,
+      height: 42,
+      borderRadius: theme.radius.md,
+      backgroundColor: '#4338CA',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    labsContent: {
+      flex: 1,
+    },
+    labsTitle: {
+      ...(theme.typography['label'] as object),
+      color: theme.colors.textPrimary,
+      fontWeight: '700',
+    },
+    labsSubtitle: {
+      ...(theme.typography['caption'] as object),
+      color: theme.colors.textSecondary,
+      marginTop: 2,
+    },
+    labsArrow: {
+      ...(theme.typography['label'] as object),
+      color: '#4338CA',
+      fontWeight: '700',
+    },
   });
