@@ -20,4 +20,13 @@ router.patch('/questions/:questionId/review', (req, res, next) => adminControlle
 // POST /api/v1/admin/questions/:questionId/match-explanation — Match question with worked-out solutions
 router.post('/questions/:questionId/match-explanation', (req, res, next) => adminController.matchExplanation(req, res, next));
 
+// POST /api/v1/admin/generate-questions — AI-powered question generator grounded in textbooks & past exams
+router.post('/generate-questions', (req, res, next) => adminController.generateAiQuestions(req, res, next));
+
+// POST /api/v1/admin/questions/batch-approve — Batch approve verified AI-generated questions into student bank
+router.post('/questions/batch-approve', (req, res, next) => adminController.batchApproveQuestions(req, res, next));
+
+// POST /api/v1/admin/questions/batch-reject — Batch reject substandard AI-generated questions
+router.post('/questions/batch-reject', (req, res, next) => adminController.batchRejectQuestions(req, res, next));
+
 export const adminRoutes = router;

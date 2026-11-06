@@ -12,7 +12,9 @@
     "prisma:db:push": "prisma db push",
     "prisma:seed": "prisma db seed",
     "prisma:studio": "prisma studio",
-    "ingest:exam": "tsx src/scripts/ingestExamPair.ts"
+    "ingest:exam": "tsx src/scripts/ingestExamPair.ts",
+    "generate:questions": "tsx src/scripts/generateQuestions.ts",
+    "verify:ai-pipeline": "tsx src/scripts/verifyAiQuestionPipeline.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

@@ -10,12 +10,15 @@ import {
   QuestionSourceType,
   StreamType,
 } from '@prisma/client';
+import { aiQuestionGeneratorService, GenerateQuestionsRequest } from '../ai/aiQuestionGenerator.service.js';
 
 export interface PendingQuestionFilters {
   status?: ContentApprovalStatus;
   sourceType?: QuestionSourceType;
   subjectId?: string;
   topicId?: string;
+  gradeLevel?: number;
+  difficulty?: DifficultyLevel;
   page?: number;
   limit?: number;
 }
@@ -146,7 +149,7 @@ export class AdminService {
    * Get paginated list of pending/draft questions for manual inspection and verification
    */
   async getPendingQuestions(filters: PendingQuestionFilters) {
-    const { status, sourceType, subjectId, topicId, page = 1, limit = 20 } = filters;
+    const { status, sourceType, subjectId, topicId, gradeLevel, difficulty, page = 1, limit = 20 } = filters;
 
     const where: any = {};
     if (status) {
@@ -158,11 +161,21 @@ export class AdminService {
     }
 
     if (sourceType) where.sourceType = sourceType;
+    if (difficulty) where.difficulty = difficulty;
     if (topicId) where.topicId = topicId;
-    if (subjectId) {
+
+    if (subjectId || gradeLevel) {
       where.topic = {
+        ...(where.topic || {}),
         chapter: {
-          subjectId,
+          ...(subjectId ? { subjectId } : {}),
+          ...(gradeLevel
+            ? {
+                subject: {
+                  grade: { level: gradeLevel },
+                },
+              }
+            : {}),
         },
       };
     }
@@ -297,6 +310,28 @@ export class AdminService {
         options: true,
       },
     });
+  }
+
+  /**
+   * AI Question Generation Pipeline (Requirement §5)
+   * Synthesizes questions grounded in textbook curriculum & historical entrance exam patterns
+   */
+  async generateAiQuestions(payload: GenerateQuestionsRequest) {
+    return aiQuestionGeneratorService.generateQuestionsForTopic(payload);
+  }
+
+  /**
+   * Batch approve verified AI-generated questions
+   */
+  async batchApproveQuestions(questionIds: string[], reviewerName: string, notes?: string) {
+    return aiQuestionGeneratorService.batchApproveQuestions(questionIds, reviewerName, notes);
+  }
+
+  /**
+   * Batch reject defective AI-generated questions
+   */
+  async batchRejectQuestions(questionIds: string[], reviewerName: string, reason?: string) {
+    return aiQuestionGeneratorService.batchRejectQuestions(questionIds, reviewerName, reason);
   }
 }
 
