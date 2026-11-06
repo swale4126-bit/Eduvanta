@@ -14,7 +14,8 @@
     "prisma:studio": "prisma studio",
     "ingest:exam": "tsx src/scripts/ingestExamPair.ts",
     "generate:questions": "tsx src/scripts/generateQuestions.ts",
-    "verify:ai-pipeline": "tsx src/scripts/verifyAiQuestionPipeline.ts"
+    "verify:ai-pipeline": "tsx src/scripts/verifyAiQuestionPipeline.ts",
+    "ingest:syllabus": "tsx src/scripts/ingestFullTextbookSyllabus.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
