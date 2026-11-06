@@ -229,6 +229,8 @@ model Question {
   options               QuestionOption[]
   savedBy               SavedQuestion[]
   examQuestions         ExamQuestion[]
+  examAnswers           ExamAttemptAnswer[]
+  assessmentAnswers     AssessmentAttemptAnswer[]
   createdAt             DateTime              @default(now())
   updatedAt             DateTime              @updatedAt
 
@@ -249,15 +251,33 @@ model QuestionOption {
 }
 
 model AssessmentAttempt {
-  id          String   @id @default(uuid())
-  userId      String
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  totalScore  Float
-  maxScore    Float
+  id           String                    @id @default(uuid())
+  userId       String
+  user         User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topicId      String?
+  subjectId    String?
+  totalScore   Float
+  maxScore     Float
   timeSpentSec Int
-  completedAt DateTime @default(now())
+  completedAt  DateTime                  @default(now())
+  answers      AssessmentAttemptAnswer[]
 
   @@index([userId])
+  @@index([topicId])
+}
+
+model AssessmentAttemptAnswer {
+  id               String            @id @default(uuid())
+  attemptId        String
+  attempt          AssessmentAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  questionId       String
+  question         Question          @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  selectedOptionId String?
+  isCorrect        Boolean
+  timeSpentSec     Int               @default(0)
+
+  @@index([attemptId])
+  @@index([questionId])
 }
 
 model Exam {
@@ -317,15 +337,17 @@ model ExamAttempt {
 }
 
 model ExamAttemptAnswer {
-  id             String      @id @default(uuid())
-  attemptId      String
-  attempt        ExamAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
-  questionId     String
+  id               String      @id @default(uuid())
+  attemptId        String
+  attempt          ExamAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  questionId       String
+  question         Question    @relation(fields: [questionId], references: [id], onDelete: Cascade)
   selectedOptionId String?
-  isCorrect      Boolean
-  timeSpentSec   Int         @default(0)
+  isCorrect        Boolean
+  timeSpentSec     Int         @default(0)
 
   @@index([attemptId])
+  @@index([questionId])
 }
 
 // ==========================================

@@ -18,10 +18,10 @@ import { useSubjectsQuery } from '../../src/features/curriculum/hooks/useCurricu
 import { createHomeScreenStyles } from './index.styles';
 
 const QUICK_ACTIONS = [
+  { id: 'analytics', emoji: '📊', title: 'Readiness Index', route: '/analytics',      color: '#FEF3C7' },
   { id: 'ai',        emoji: '🤖', title: 'Ask AI Tutor',   route: '/(tabs)/tutor',    color: '#DBEAFE' },
-  { id: 'practice',  emoji: '📝', title: 'Quick Practice', route: '/(tabs)/practice', color: '#D1FAE5' },
-  { id: 'workspace', emoji: '📓', title: 'My Notes',       route: '/(tabs)/profile',  color: '#FEF3C7' },
-  { id: 'labs',      emoji: '🧪', title: 'Virtual Labs',   route: '/(tabs)/learn',    color: '#EDE9FE' },
+  { id: 'practice',  emoji: '📝', title: 'Exam Drill',     route: '/(tabs)/practice', color: '#D1FAE5' },
+  { id: 'labs',      emoji: '🧪', title: 'Virtual Labs',   route: '/labs',            color: '#EDE9FE' },
 ];
 
 export default function HomeScreen() {

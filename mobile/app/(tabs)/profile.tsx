@@ -181,8 +181,27 @@ export default function ProfileScreen() {
         )}
 
         {/* App Settings */}
-        <Text style={styles.sectionLabel}>Settings</Text>
+        <Text style={styles.sectionLabel}>Learning Progress & Settings</Text>
         <View style={styles.settingsGroup}>
+          {/* Exam Readiness & Diagnostic Analytics */}
+          <Pressable
+            style={styles.settingsItem}
+            onPress={() => router.push('/analytics' as any)}
+            accessibilityRole="button"
+            accessibilityLabel="Open diagnostic intelligence"
+          >
+            <View style={[styles.settingsIconContainer, { backgroundColor: '#DBEAFE' }]}>
+              <Text style={styles.settingsIcon}>📊</Text>
+            </View>
+            <View style={styles.settingsTextBlock}>
+              <Text style={styles.settingsTitle}>Diagnostic Analytics</Text>
+              <Text style={styles.settingsValue}>Entrance readiness & prerequisite gaps</Text>
+            </View>
+            <Text style={styles.settingsChevron}>›</Text>
+          </Pressable>
+
+          <View style={styles.settingsDivider} />
+
           {/* Theme toggle — live, functional */}
           <Pressable
             style={styles.settingsItem}

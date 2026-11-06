@@ -5,6 +5,7 @@ import { authRoutes } from '../modules/auth/auth.routes.js';
 import { practiceRoutes } from '../modules/practice/practice.routes.js';
 import { aiRoutes } from '../modules/ai/ai.routes.js';
 import { adminRoutes } from '../modules/admin/admin.routes.js';
+import { analyticsRoutes } from '../modules/analytics/analytics.routes.js';
 
 const apiRouter = Router();
 
@@ -15,6 +16,7 @@ apiRouter.use('/auth', authRoutes);
 apiRouter.use('/practice', practiceRoutes);
 apiRouter.use('/ai', aiRoutes);
 apiRouter.use('/admin', adminRoutes);
+apiRouter.use('/analytics', analyticsRoutes);
 
 export { apiRouter };
 

@@ -156,6 +156,48 @@ export default function PracticeScreen() {
           <Text style={styles.screenSubtitle}>Official entrance papers, topic drill & timed simulators</Text>
         </View>
 
+        {/* Diagnostic Analytics Banner */}
+        <Pressable
+          style={{
+            marginHorizontal: theme.spacing.lg,
+            marginBottom: theme.spacing.sm,
+            backgroundColor: '#EFF6FF',
+            borderRadius: theme.radius.md,
+            padding: theme.spacing.md,
+            borderWidth: 1,
+            borderColor: '#BFDBFE',
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+          }}
+          onPress={() => router.push('/analytics' as any)}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 8 }}>
+            <View
+              style={{
+                width: 38,
+                height: 38,
+                borderRadius: 19,
+                backgroundColor: '#DBEAFE',
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginRight: 10,
+              }}
+            >
+              <Text style={{ fontSize: 18 }}>📊</Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 13, fontWeight: '700', color: '#1E40AF' }}>
+                Diagnostic Gap Intelligence
+              </Text>
+              <Text style={{ fontSize: 11, color: '#3B82F6' }}>
+                Confirmed Weaknesses vs Foundational Prerequisite Gaps
+              </Text>
+            </View>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color="#1E40AF" />
+        </Pressable>
+
         {/* 3-Mode Segment Switcher */}
         <View style={styles.segmentContainer}>
           <Pressable

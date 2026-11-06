@@ -218,9 +218,22 @@ export class PracticeService {
         const attempt = await prisma.assessmentAttempt.create({
           data: {
             userId,
+            topicId: topicId || null,
+            subjectId: subjectId || null,
             totalScore: correctCount,
             maxScore: totalQuestions,
             timeSpentSec: totalTimeSpent,
+            answers: {
+              create: reviewItems.map((r) => {
+                const submitted = answers.find((a) => a.questionId === r.questionId);
+                return {
+                  questionId: r.questionId,
+                  selectedOptionId: r.selectedOptionId,
+                  isCorrect: r.isCorrect,
+                  timeSpentSec: submitted?.timeSpentSec || 0,
+                };
+              }),
+            },
           },
         });
         attemptId = attempt.id;

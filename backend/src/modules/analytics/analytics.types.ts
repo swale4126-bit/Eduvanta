@@ -1,0 +1,79 @@
+// Analytics & Diagnostic Engine Types — Confirmed Weakness vs Prerequisite Gaps
+
+export type DiagnosticClassification = 'CONFIRMED_WEAKNESS' | 'PREREQUISITE_KNOWLEDGE_GAP' | 'MASTERED' | 'DEVELOPING';
+
+export interface PrerequisiteTopicRef {
+  id: string;
+  title: string;
+  chapterTitle: string;
+  grade: number;
+  subjectName: string;
+  userAttempts: number;
+  userAccuracy: number;
+  status: 'MISSING_FOUNDATION' | 'WEAK_FOUNDATION' | 'SOLID_FOUNDATION' | 'UNTESTED';
+}
+
+export interface TopicDiagnosticItem {
+  topicId: string;
+  topicTitle: string;
+  chapterId: string;
+  chapterTitle: string;
+  grade: number;
+  subjectId: string;
+  subjectName: string;
+  subjectColorHex: string;
+  classification: DiagnosticClassification;
+  totalAttempts: number;
+  correctAttempts: number;
+  accuracyRate: number; // 0 - 100
+  mistakeCount: number;
+  confidenceScore: number; // 0 - 100
+  rootCauseAnalysis: string;
+  prerequisites: PrerequisiteTopicRef[];
+  recommendedLabId?: string;
+  recommendedLabTitle?: string;
+  recommendedChapterId?: string;
+  actionableAdvice: string;
+}
+
+export interface SubjectReadiness {
+  subjectId: string;
+  subjectName: string;
+  colorHex: string;
+  masteryPercentage: number;
+  questionsAttempted: number;
+  accuracyPercentage: number;
+  confirmedWeaknessesCount: number;
+  prerequisiteGapsCount: number;
+  readinessBand: 'HIGH' | 'MEDIUM' | 'LOW';
+}
+
+export interface NationalEntranceReadiness {
+  readinessScore: number; // 0 - 100
+  readinessLevel: string; // e.g. "Strong Placement Projection"
+  readinessDescription: string;
+  totalQuestionsPracticed: number;
+  overallAccuracy: number;
+  mockExamAverage: number;
+  studyTimeMinutes: number;
+  curriculumCoveragePct: number;
+  confirmedWeaknessesCount: number;
+  prerequisiteGapsCount: number;
+  subjectReadiness: SubjectReadiness[];
+}
+
+export interface RemediationRecommendation {
+  id: string;
+  priority: 'CRITICAL' | 'HIGH' | 'MEDIUM';
+  type: 'PREREQUISITE_FOUNDATION_REVIEW' | 'CONFIRMED_WEAKNESS_DRILL' | 'VIRTUAL_LAB_EXPERIMENT' | 'MOCK_EXAM_PRACTICE';
+  title: string;
+  subtitle: string;
+  subjectName: string;
+  gradeLevel: number;
+  targetTopicId?: string;
+  targetChapterId?: string;
+  targetLabId?: string;
+  description: string;
+  estimatedTimeMinutes: number;
+  sourceTextbookCitation: string;
+}
