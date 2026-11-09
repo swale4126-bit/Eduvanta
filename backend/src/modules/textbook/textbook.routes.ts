@@ -15,6 +15,8 @@ router.get('/:textbookId', optionalAuthenticate, (req, res, next) => textbookCon
 
 // Stream PDF with HTTP Range support
 router.get('/:id/pdf', (req, res, next) => textbookController.streamPdf(req, res, next));
+router.get('/:id/pdf/:filename', (req, res, next) => textbookController.streamPdf(req, res, next));
+router.get('/:id/file.pdf', (req, res, next) => textbookController.streamPdf(req, res, next));
 
 // Save reading progress
 router.post('/:textbookId/progress', authenticate, (req, res, next) => textbookController.saveProgress(req, res, next));

@@ -75,6 +75,8 @@ export class TextbookController {
           'Accept-Ranges': 'bytes',
           'Content-Length': chunksize,
           'Content-Type': 'application/pdf',
+          'Content-Disposition': 'inline; filename="textbook.pdf"',
+          'Access-Control-Allow-Origin': '*',
         };
 
         res.writeHead(206, head);
@@ -83,7 +85,9 @@ export class TextbookController {
         const head = {
           'Content-Length': fileSize,
           'Content-Type': 'application/pdf',
+          'Content-Disposition': 'inline; filename="textbook.pdf"',
           'Accept-Ranges': 'bytes',
+          'Access-Control-Allow-Origin': '*',
         };
         res.writeHead(200, head);
         fs.createReadStream(fullPath).pipe(res);

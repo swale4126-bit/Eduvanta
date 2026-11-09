@@ -138,13 +138,14 @@ export const textbookApi = {
   },
 
   getPdfStreamUrl(textbookId: string): string {
-    const base = apiClient.defaults.baseURL || 'http://localhost:5000/api/v1';
-    return `${base}/textbooks/${textbookId}/pdf`;
+    const base = apiClient.defaults.baseURL || 'http://10.42.0.24:5000/api/v1';
+    const cleanId = textbookId.replace('tb-offline-', '');
+    return `${base}/textbooks/${cleanId}/file.pdf`;
   },
 
   getExamPdfStreamUrl(examId: string, type: 'paper' | 'solution' = 'paper'): string {
-    const base = apiClient.defaults.baseURL || 'http://localhost:5000/api/v1';
-    return `${base}/practice/exams/${examId}/pdf?type=${type}`;
+    const base = apiClient.defaults.baseURL || 'http://10.42.0.24:5000/api/v1';
+    return `${base}/practice/exams/${examId}/file.pdf?type=${type}`;
   },
 
   async saveProgress(textbookId: string, data: {

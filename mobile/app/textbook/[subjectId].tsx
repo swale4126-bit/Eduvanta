@@ -415,6 +415,38 @@ export default function TextbookReaderScreen() {
         </View>
       </View>
 
+      {/* Direct Open in Native PDF Reader Banner */}
+      <Pressable
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          backgroundColor: '#1E293B',
+          paddingHorizontal: 14,
+          paddingVertical: 10,
+          marginHorizontal: 12,
+          marginTop: 8,
+          marginBottom: 4,
+          borderRadius: 10,
+        }}
+        onPress={() => Linking.openURL(pdfStreamUrl)}
+        accessibilityRole="button"
+        accessibilityLabel="Open Original Book in Native PDF Reader"
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+          <Text style={{ fontSize: 20 }}>📖</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 13, fontWeight: '800', color: '#FFFFFF' }}>
+              Open Official Book (Original PDF) ↗
+            </Text>
+            <Text style={{ fontSize: 11, color: '#94A3B8', marginTop: 1 }}>
+              Full {textbook.totalPages || 342}-page print edition in native PDF reader
+            </Text>
+          </View>
+        </View>
+        <Text style={{ color: '#38BDF8', fontWeight: '800', fontSize: 13 }}>Open ↗</Text>
+      </Pressable>
+
       {/* Mode & Page Controls Bar */}
       <View style={styles.controlsBar}>
         {/* Mode Switch: Original PDF vs Comfortable Reading */}

@@ -158,8 +158,7 @@ export default function HomeScreen() {
           <Pressable
             style={styles.pillarCard}
             onPress={() => {
-              const targetSub = subjects[0]?.id || subjects[0]?.code || 'ENG';
-              router.push(`/textbook/${targetSub}` as any);
+              router.push('/textbook' as any);
             }}
             accessibilityRole="button"
             accessibilityLabel="Read Complete Student Textbooks"
