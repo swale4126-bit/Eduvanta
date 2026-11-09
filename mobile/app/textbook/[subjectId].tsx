@@ -55,7 +55,7 @@ export default function TextbookReaderScreen() {
   const [error, setError] = useState<string | null>(null);
   const [textbook, setTextbook] = useState<TextbookDetails | null>(null);
 
-  const [readingMode, setReadingMode] = useState<ReadingMode>('ORIGINAL_PDF');
+  const [readingMode, setReadingMode] = useState<ReadingMode>('COMFORTABLE');
   const [readingTheme, setReadingTheme] = useState<ReadingTheme>('original');
   const [zoomLevel, setZoomLevel] = useState<number>(1.0);
   const [currentPage, setCurrentPage] = useState<number>(initialPage ? parseInt(initialPage, 10) : 1);
@@ -325,7 +325,15 @@ export default function TextbookReaderScreen() {
               document.getElementById('loading').style.display = 'block';
             }
 
+            let loaded = false;
+            setTimeout(function() {
+              if (!loaded) {
+                showFallback();
+              }
+            }, 2500);
+
             pdfjsLib.getDocument(pdfUrl).promise.then(function(pdf) {
+              loaded = true;
               pdfDoc = pdf;
               renderPage(targetPage);
             }).catch(function(err) {
@@ -580,9 +588,35 @@ export default function TextbookReaderScreen() {
 
           {textbook.tableOfContents && textbook.tableOfContents.length > 0 ? (
             textbook.tableOfContents.map((unit) => (
-              <View key={unit.unitNumber} style={styles.comfortableSectionCard}>
+              <View
+                key={unit.unitNumber}
+                style={[
+                  styles.comfortableSectionCard,
+                  {
+                    backgroundColor:
+                      readingTheme === 'dark'
+                        ? '#1E293B'
+                        : readingTheme === 'sepia'
+                        ? '#F6E0B5'
+                        : readingTheme === 'custom'
+                        ? '#1B332B'
+                        : '#FFFFFF',
+                    borderColor:
+                      readingTheme === 'dark'
+                        ? '#334155'
+                        : readingTheme === 'sepia'
+                        ? '#EAD3A3'
+                        : theme.colors.border,
+                  },
+                ]}
+              >
                 <View style={styles.comfortableSectionHeader}>
-                  <Text style={styles.comfortableSectionTitle}>
+                  <Text
+                    style={[
+                      styles.comfortableSectionTitle,
+                      { color: themeColors.text, fontSize: 16 * zoomLevel },
+                    ]}
+                  >
                     Unit {unit.unitNumber}: {unit.title}
                   </Text>
                   <Pressable
@@ -592,40 +626,114 @@ export default function TextbookReaderScreen() {
                       handlePageChange(unit.startPage);
                     }}
                   >
-                    <Text style={styles.comfortablePageText}>Jump to Page {unit.startPage} →</Text>
+                    <Text style={styles.comfortablePageText}>Original p. {unit.startPage} →</Text>
                   </Pressable>
                 </View>
 
+                {unit.description ? (
+                  <Text
+                    style={{
+                      fontSize: 13 * zoomLevel,
+                      color: themeColors.text,
+                      opacity: 0.85,
+                      marginBottom: 10,
+                      lineHeight: 18 * zoomLevel,
+                    }}
+                  >
+                    {unit.description}
+                  </Text>
+                ) : null}
+
                 {unit.topics && unit.topics.length > 0 && (
-                  <View style={{ marginTop: 8 }}>
+                  <View style={{ marginTop: 6 }}>
                     {unit.topics.map((t, idx) => (
-                      <Pressable
+                      <View
                         key={idx}
                         style={{
-                          flexDirection: 'row',
-                          justifyContent: 'space-between',
-                          paddingVertical: 6,
+                          paddingVertical: 10,
                           borderTopWidth: 1,
-                          borderTopColor: theme.colors.border,
-                        }}
-                        onPress={() => {
-                          setReadingMode('ORIGINAL_PDF');
-                          handlePageChange(t.page);
+                          borderTopColor:
+                            readingTheme === 'dark'
+                              ? 'rgba(255,255,255,0.1)'
+                              : 'rgba(0,0,0,0.08)',
                         }}
                       >
-                        <Text style={{ fontSize: 13, color: themeColors.text, flex: 1 }}>
-                          • {t.title}
-                        </Text>
-                        <Text
+                        <View
                           style={{
-                            fontSize: 11,
-                            color: theme.colors.primary,
-                            fontWeight: '600',
+                            flexDirection: 'row',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
                           }}
                         >
-                          p. {t.page}
-                        </Text>
-                      </Pressable>
+                          <Text
+                            style={{
+                              fontSize: 14 * zoomLevel,
+                              fontWeight: '700',
+                              color: themeColors.text,
+                              flex: 1,
+                            }}
+                          >
+                            {t.title}
+                          </Text>
+                          <Pressable
+                            style={{
+                              paddingHorizontal: 8,
+                              paddingVertical: 2,
+                              borderRadius: 4,
+                              backgroundColor: `${theme.colors.primary}20`,
+                            }}
+                            onPress={() => {
+                              setReadingMode('ORIGINAL_PDF');
+                              handlePageChange(t.page);
+                            }}
+                          >
+                            <Text
+                              style={{
+                                fontSize: 11,
+                                color: theme.colors.primary,
+                                fontWeight: '700',
+                              }}
+                            >
+                              p. {t.page}
+                            </Text>
+                          </Pressable>
+                        </View>
+
+                        {t.description ? (
+                          <Text
+                            style={{
+                              fontSize: 12 * zoomLevel,
+                              color: themeColors.text,
+                              opacity: 0.8,
+                              marginTop: 4,
+                              lineHeight: 16 * zoomLevel,
+                            }}
+                          >
+                            {t.description}
+                          </Text>
+                        ) : null}
+
+                        <Pressable
+                          style={{
+                            marginTop: 8,
+                            alignSelf: 'flex-start',
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 4,
+                            paddingHorizontal: 10,
+                            paddingVertical: 5,
+                            backgroundColor: theme.colors.primary,
+                            borderRadius: 6,
+                          }}
+                          onPress={() => {
+                            router.push(`/lessons/${t.lessonId || t.id}` as any);
+                          }}
+                        >
+                          <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }}>
+                            Read Full Topic Lesson →
+                          </Text>
+                        </Pressable>
+                      </View>
                     ))}
                   </View>
                 )}

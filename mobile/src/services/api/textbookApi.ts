@@ -1,13 +1,17 @@
 import { apiClient } from './apiClient';
 
 export interface TableOfContentsTopic {
+  id?: string;
   title: string;
+  description?: string;
   page: number;
+  lessonId?: string;
 }
 
 export interface TableOfContentsUnit {
   unitNumber: number;
   title: string;
+  description?: string;
   startPage: number;
   topics?: TableOfContentsTopic[];
 }
@@ -95,10 +99,14 @@ export const textbookApi = {
       tableOfContents: (sub?.chapters || []).map((ch: any, idx: number) => ({
         unitNumber: ch.number,
         title: ch.title,
+        description: ch.description,
         startPage: idx * 30 + 1,
         topics: (ch.topics || []).map((t: any, tidx: number) => ({
+          id: t.id,
           title: t.title,
+          description: t.description,
           page: idx * 30 + tidx * 6 + 1,
+          lessonId: t.lessons?.[0]?.id || `les-${t.id}`,
         })),
       })),
       subject: {
