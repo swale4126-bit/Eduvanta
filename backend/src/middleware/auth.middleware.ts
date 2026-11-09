@@ -46,3 +46,21 @@ export const authenticate = (req: Request, res: Response, next: NextFunction): v
     });
   }
 };
+
+export const optionalAuthenticate = (req: Request, res: Response, next: NextFunction): void => {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return next();
+  }
+  const token = authHeader.split(' ')[1];
+  try {
+    const decoded = jwt.verify(token, env.JWT_ACCESS_SECRET) as { userId: string; role: string };
+    req.user = {
+      id: decoded.userId,
+      role: decoded.role,
+    };
+  } catch {
+    // Ignore invalid token in optional auth
+  }
+  next();
+};

@@ -1,0 +1,353 @@
+// Textbook Reader Screen Styles
+
+import { StyleSheet } from 'react-native';
+import { Theme } from '../../src/theme/lightTheme';
+
+export const createTextbookReaderStyles = (theme: Theme, readingThemeBg?: string, readingThemeText?: string) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: readingThemeBg || theme.colors.background,
+    },
+    topHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: theme.spacing.lg,
+      paddingVertical: theme.spacing.sm,
+      backgroundColor: theme.colors.surface,
+      borderBottomWidth: 1,
+      borderBottomColor: theme.colors.border,
+      zIndex: 10,
+    },
+    backButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing.xs,
+      paddingVertical: theme.spacing.xs,
+    },
+    backIcon: {
+      fontSize: 18,
+      color: theme.colors.textPrimary,
+      fontWeight: '700',
+    },
+    backText: {
+      ...(theme.typography['label'] as object),
+      color: theme.colors.textPrimary,
+      fontWeight: '600',
+    },
+    headerTitleWrap: {
+      flex: 1,
+      marginHorizontal: theme.spacing.sm,
+      alignItems: 'center',
+    },
+    headerTitle: {
+      ...(theme.typography['label'] as object),
+      fontSize: 13,
+      fontWeight: '700',
+      color: theme.colors.textPrimary,
+    },
+    headerSubtitle: {
+      ...(theme.typography['caption'] as object),
+      fontSize: 11,
+      color: theme.colors.textSecondary,
+    },
+    headerActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing.xs,
+    },
+    iconButton: {
+      padding: theme.spacing.xs,
+      borderRadius: theme.radius.sm,
+      backgroundColor: theme.colors.surfaceSubtle,
+    },
+    iconButtonActive: {
+      backgroundColor: theme.colors.primary,
+    },
+    iconText: {
+      fontSize: 14,
+      color: theme.colors.textPrimary,
+    },
+    iconTextActive: {
+      color: '#FFFFFF',
+    },
+
+    // Toolbar (Modes & Settings)
+    controlsBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.xs,
+      backgroundColor: theme.colors.surfaceSubtle,
+      borderBottomWidth: 1,
+      borderBottomColor: theme.colors.border,
+    },
+    modeSwitch: {
+      flexDirection: 'row',
+      backgroundColor: theme.colors.border,
+      borderRadius: theme.radius.full,
+      padding: 2,
+    },
+    modeOption: {
+      paddingHorizontal: theme.spacing.sm,
+      paddingVertical: 4,
+      borderRadius: theme.radius.full,
+    },
+    modeOptionActive: {
+      backgroundColor: theme.colors.primary,
+    },
+    modeOptionText: {
+      fontSize: 11,
+      fontWeight: '600',
+      color: theme.colors.textSecondary,
+    },
+    modeOptionTextActive: {
+      color: '#FFFFFF',
+    },
+    paginationRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing.xs,
+    },
+    pageNavButton: {
+      paddingHorizontal: theme.spacing.xs,
+      paddingVertical: 2,
+      backgroundColor: theme.colors.surface,
+      borderRadius: theme.radius.xs,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+    },
+    pageNavDisabled: {
+      opacity: 0.4,
+    },
+    pageNavText: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: theme.colors.textPrimary,
+    },
+    pageIndicatorText: {
+      fontSize: 11,
+      fontWeight: '600',
+      color: theme.colors.textSecondary,
+    },
+
+    // Theme selector row
+    themeSelectorBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: theme.spacing.md,
+      paddingVertical: 6,
+      backgroundColor: theme.colors.surface,
+      borderBottomWidth: 1,
+      borderBottomColor: theme.colors.border,
+    },
+    themeDot: {
+      width: 22,
+      height: 22,
+      borderRadius: 11,
+      borderWidth: 2,
+      borderColor: 'transparent',
+    },
+    themeDotActive: {
+      borderColor: theme.colors.primary,
+      transform: [{ scale: 1.15 }],
+    },
+    zoomControls: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing.xs,
+      marginLeft: theme.spacing.sm,
+    },
+    zoomButton: {
+      width: 24,
+      height: 24,
+      borderRadius: theme.radius.xs,
+      backgroundColor: theme.colors.surfaceSubtle,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    zoomText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: theme.colors.textPrimary,
+    },
+
+    // PDF View Container
+    viewerArea: {
+      flex: 1,
+      backgroundColor: readingThemeBg || '#000000',
+    },
+    webView: {
+      flex: 1,
+      backgroundColor: 'transparent',
+    },
+
+    // Comfortable Reading Mode Container
+    comfortableContent: {
+      padding: theme.spacing.lg,
+      paddingBottom: theme.spacing.xxxl * 2,
+    },
+    comfortableTitle: {
+      fontSize: 22,
+      fontWeight: '800',
+      color: readingThemeText || theme.colors.textPrimary,
+      marginBottom: theme.spacing.sm,
+    },
+    comfortableMeta: {
+      fontSize: 12,
+      color: readingThemeText ? `${readingThemeText}99` : theme.colors.textSecondary,
+      marginBottom: theme.spacing.lg,
+    },
+    comfortableSectionCard: {
+      padding: theme.spacing.lg,
+      borderRadius: theme.radius.lg,
+      marginBottom: theme.spacing.md,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+      backgroundColor: readingThemeBg === '#0F172A' ? '#1E293B' : theme.colors.surface,
+    },
+    comfortableSectionHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: theme.spacing.xs,
+    },
+    comfortableSectionTitle: {
+      fontSize: 16,
+      fontWeight: '700',
+      color: readingThemeText || theme.colors.textPrimary,
+      flex: 1,
+    },
+    comfortablePagePill: {
+      paddingHorizontal: theme.spacing.sm,
+      paddingVertical: 2,
+      borderRadius: theme.radius.full,
+      backgroundColor: theme.colors.surfaceSubtle,
+    },
+    comfortablePageText: {
+      fontSize: 11,
+      fontWeight: '600',
+      color: theme.colors.textSecondary,
+    },
+    comfortableSectionBody: {
+      fontSize: 14,
+      lineHeight: 22,
+      color: readingThemeText || theme.colors.textPrimary,
+      marginTop: theme.spacing.xs,
+    },
+
+    // Drawer / Modal overlay
+    drawerOverlay: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      backgroundColor: 'rgba(0, 0, 0, 0.5)',
+      zIndex: 50,
+      justifyContent: 'flex-end',
+    },
+    drawerCard: {
+      backgroundColor: theme.colors.surface,
+      borderTopLeftRadius: theme.radius.xl,
+      borderTopRightRadius: theme.radius.xl,
+      maxHeight: '75%',
+      padding: theme.spacing.lg,
+      paddingBottom: theme.spacing.xxl,
+    },
+    drawerHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: theme.spacing.md,
+    },
+    drawerTitle: {
+      ...(theme.typography['h3'] as object),
+      fontSize: 18,
+      fontWeight: '700',
+      color: theme.colors.textPrimary,
+    },
+    drawerCloseText: {
+      fontSize: 18,
+      color: theme.colors.textSecondary,
+      fontWeight: '600',
+    },
+    drawerItem: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingVertical: theme.spacing.md,
+      borderBottomWidth: 1,
+      borderBottomColor: theme.colors.border,
+    },
+    drawerItemActive: {
+      backgroundColor: theme.colors.surfaceSubtle,
+      borderRadius: theme.radius.md,
+      paddingHorizontal: theme.spacing.sm,
+    },
+    drawerItemLeft: {
+      flex: 1,
+      marginRight: theme.spacing.md,
+    },
+    drawerItemUnit: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: theme.colors.primary,
+      textTransform: 'uppercase',
+      marginBottom: 2,
+    },
+    drawerItemTitle: {
+      fontSize: 14,
+      fontWeight: '600',
+      color: theme.colors.textPrimary,
+    },
+    drawerPageBadge: {
+      paddingHorizontal: theme.spacing.sm,
+      paddingVertical: 4,
+      borderRadius: theme.radius.full,
+      backgroundColor: theme.colors.surfaceSubtle,
+    },
+    drawerPageBadgeText: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: theme.colors.textSecondary,
+    },
+    emptyDrawerText: {
+      textAlign: 'center',
+      paddingVertical: theme.spacing.xl,
+      color: theme.colors.textSecondary,
+      fontSize: 13,
+    },
+
+    // Note input modal
+    noteModalCard: {
+      backgroundColor: theme.colors.surface,
+      borderRadius: theme.radius.xl,
+      padding: theme.spacing.lg,
+      marginHorizontal: theme.spacing.lg,
+    },
+    noteInput: {
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+      borderRadius: theme.radius.md,
+      padding: theme.spacing.md,
+      color: theme.colors.textPrimary,
+      minHeight: 80,
+      textAlignVertical: 'top',
+      marginBottom: theme.spacing.md,
+    },
+    noteSubmitButton: {
+      backgroundColor: theme.colors.primary,
+      borderRadius: theme.radius.md,
+      paddingVertical: theme.spacing.sm,
+      alignItems: 'center',
+    },
+    noteSubmitText: {
+      color: '#FFFFFF',
+      fontWeight: '700',
+      fontSize: 14,
+    },
+  });

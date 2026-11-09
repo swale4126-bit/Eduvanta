@@ -258,6 +258,72 @@ export class CurriculumController {
       next(error);
     }
   }
+
+  async saveLabReport(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const userId = (req as any).user?.id;
+      if (!userId) {
+        res.status(401).json({ success: false, message: 'Authentication required' });
+        return;
+      }
+      const labId = String(req.params.labId);
+      const { title, hypothesis, variablesData, observations, conclusions } = req.body;
+
+      const report = await curriculumService.saveLabExperimentReport(userId, labId, {
+        title: title || 'Experiment Report',
+        hypothesis,
+        variablesData: variablesData || {},
+        observations: observations || '',
+        conclusions
+      });
+
+      res.status(201).json({
+        success: true,
+        message: 'Lab experiment report saved to personal workspace',
+        data: report
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getLabReports(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const userId = (req as any).user?.id;
+      if (!userId) {
+        res.status(401).json({ success: false, message: 'Authentication required' });
+        return;
+      }
+      const labId = req.params.labId ? String(req.params.labId) : undefined;
+      const reports = await curriculumService.getLabExperimentReports(userId, labId);
+
+      res.status(200).json({
+        success: true,
+        data: reports
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async deleteLabReport(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const userId = (req as any).user?.id;
+      if (!userId) {
+        res.status(401).json({ success: false, message: 'Authentication required' });
+        return;
+      }
+      const reportId = String(req.params.reportId);
+      await curriculumService.deleteLabExperimentReport(userId, reportId);
+
+      res.status(200).json({
+        success: true,
+        message: 'Lab experiment report deleted'
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
 }
 
 export const curriculumController = new CurriculumController();

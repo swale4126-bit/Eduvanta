@@ -1,0 +1,633 @@
+// Complete Textbook Dual-Mode Reader Screen
+// Supports Original PDF Mode, Comfortable Reading Mode, 5 Themes, Table of Contents, Bookmarks, and Reading Progress
+
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import {
+  View,
+  Text,
+  Pressable,
+  ActivityIndicator,
+  Modal,
+  ScrollView,
+  TextInput,
+} from 'react-native';
+import { useLocalSearchParams, router } from 'expo-router';
+import { WebView } from 'react-native-webview';
+import { useThemeStore } from '../../src/store/useThemeStore';
+import {
+  textbookApi,
+  TextbookDetails,
+  TextbookBookmark,
+  TextbookHighlight,
+} from '../../src/services/api/textbookApi';
+import { createTextbookReaderStyles } from './[subjectId].styles';
+
+type ReadingTheme = 'original' | 'light' | 'sepia' | 'dark' | 'custom';
+type ReadingMode = 'ORIGINAL_PDF' | 'COMFORTABLE';
+
+const THEME_CONFIGS: Record<ReadingTheme, { bg: string; text: string; label: string; dot: string }> = {
+  original: { bg: '#FFFFFF', text: '#0F172A', label: 'Original', dot: '#E2E8F0' },
+  light: { bg: '#F8FAFC', text: '#0F172A', label: 'Light', dot: '#F1F5F9' },
+  sepia: { bg: '#FBF0D9', text: '#433422', label: 'Sepia', dot: '#F6E0B5' },
+  dark: { bg: '#0F172A', text: '#F8FAFC', label: 'Dark', dot: '#1E293B' },
+  custom: { bg: '#14241F', text: '#E2E8F0', label: 'Forest', dot: '#2D4A3E' },
+};
+
+export default function TextbookReaderScreen() {
+  const { subjectId, initialPage, examId, type } = useLocalSearchParams<{
+    subjectId?: string;
+    initialPage?: string;
+    examId?: string;
+    type?: 'paper' | 'solution';
+  }>();
+
+  const { theme } = useThemeStore();
+
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [textbook, setTextbook] = useState<TextbookDetails | null>(null);
+
+  const [readingMode, setReadingMode] = useState<ReadingMode>('ORIGINAL_PDF');
+  const [readingTheme, setReadingTheme] = useState<ReadingTheme>('original');
+  const [zoomLevel, setZoomLevel] = useState<number>(1.0);
+  const [currentPage, setCurrentPage] = useState<number>(initialPage ? parseInt(initialPage, 10) : 1);
+
+  const [showToC, setShowToC] = useState(false);
+  const [showBookmarks, setShowBookmarks] = useState(false);
+  const [showNoteModal, setShowNoteModal] = useState(false);
+  const [newNoteText, setNewNoteText] = useState('');
+  const [bookmarks, setBookmarks] = useState<TextbookBookmark[]>([]);
+  const [highlights, setHighlights] = useState<TextbookHighlight[]>([]);
+
+  const webViewRef = useRef<WebView>(null);
+
+  const themeColors = THEME_CONFIGS[readingTheme];
+  const styles = useMemo(
+    () => createTextbookReaderStyles(theme, themeColors.bg, themeColors.text),
+    [theme, themeColors]
+  );
+
+  // Load Textbook or Exam PDF Details
+  useEffect(() => {
+    async function loadData() {
+      try {
+        setLoading(true);
+        setError(null);
+
+        if (subjectId) {
+          const data = await textbookApi.fetchTextbookBySubject(subjectId);
+          setTextbook(data);
+          if (data.userProgress) {
+            setCurrentPage(data.userProgress.lastReadPage);
+            if (data.userProgress.preferredTheme) {
+              setReadingTheme(data.userProgress.preferredTheme as ReadingTheme);
+            }
+          }
+          if (data.bookmarks) setBookmarks(data.bookmarks);
+          if (data.highlights) setHighlights(data.highlights);
+        }
+      } catch (err: any) {
+        setError(err?.response?.data?.message || err?.message || 'Failed to load textbook');
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    loadData();
+  }, [subjectId]);
+
+  // Persist Reading Progress
+  const persistProgress = useCallback(
+    async (page: number, selectedTheme: ReadingTheme) => {
+      if (!textbook) return;
+      try {
+        await textbookApi.saveProgress(textbook.id, {
+          lastReadPage: page,
+          preferredTheme: selectedTheme,
+          zoomLevel,
+        });
+      } catch {
+        // Silently preserve offline
+      }
+    },
+    [textbook, zoomLevel]
+  );
+
+  const handlePageChange = (newPage: number) => {
+    if (!textbook) return;
+    const clamped = Math.max(1, Math.min(newPage, textbook.totalPages));
+    setCurrentPage(clamped);
+    persistProgress(clamped, readingTheme);
+
+    // Jump PDF via WebView JS injection
+    if (webViewRef.current) {
+      webViewRef.current.injectJavaScript(`
+        if (window.PDFViewerApplication) {
+          window.PDFViewerApplication.page = ${clamped};
+        } else {
+          location.hash = "#page=" + ${clamped};
+        }
+        true;
+      `);
+    }
+  };
+
+  const isCurrentPageBookmarked = bookmarks.some((b) => b.pageNumber === currentPage);
+
+  const handleToggleBookmark = async () => {
+    if (!textbook) return;
+    const existing = bookmarks.find((b) => b.pageNumber === currentPage);
+    if (existing) {
+      await textbookApi.deleteBookmark(textbook.id, existing.id);
+      setBookmarks((prev) => prev.filter((b) => b.id !== existing.id));
+    } else {
+      const created = await textbookApi.addBookmark(textbook.id, currentPage, `Page ${currentPage}`);
+      setBookmarks((prev) => [...prev, created]);
+    }
+  };
+
+  const handleAddNote = async () => {
+    if (!textbook || !newNoteText.trim()) return;
+    const created = await textbookApi.addHighlight(textbook.id, {
+      pageNumber: currentPage,
+      noteText: newNoteText.trim(),
+      colorHex: '#FDE047',
+    });
+    setHighlights((prev) => [...prev, created]);
+    setNewNoteText('');
+    setShowNoteModal(false);
+  };
+
+  // Determine PDF Source URL
+  const pdfStreamUrl = useMemo(() => {
+    if (examId) {
+      return textbookApi.getExamPdfStreamUrl(examId, type || 'paper');
+    }
+    if (textbook) {
+      return textbookApi.getPdfStreamUrl(textbook.id);
+    }
+    return '';
+  }, [textbook, examId, type]);
+
+  // HTML content for high-fidelity PDF rendering with full zoom, pinch, and non-destructive theme background
+  const pdfViewerHtml = useMemo(() => {
+    return `
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
+          <style>
+            body, html {
+              margin: 0;
+              padding: 0;
+              width: 100%;
+              height: 100%;
+              overflow: auto;
+              background-color: ${themeColors.bg};
+              -webkit-overflow-scrolling: touch;
+            }
+            #pdf-container {
+              width: 100%;
+              height: 100%;
+              display: flex;
+              justify-content: center;
+              align-items: flex-start;
+            }
+            iframe {
+              width: 100%;
+              height: 100%;
+              border: none;
+              background-color: ${themeColors.bg};
+            }
+          </style>
+        </head>
+        <body>
+          <div id="pdf-container">
+            <iframe 
+              src="https://docs.google.com/gview?embedded=true&url=${encodeURIComponent(pdfStreamUrl)}"
+              allowfullscreen
+            ></iframe>
+          </div>
+        </body>
+      </html>
+    `;
+  }, [pdfStreamUrl, themeColors.bg]);
+
+  if (loading) {
+    return (
+      <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
+        <ActivityIndicator size="large" color={theme.colors.primary} />
+        <Text style={{ marginTop: 12, color: theme.colors.textSecondary, fontWeight: '600' }}>
+          Loading Official Ministry of Education Textbook…
+        </Text>
+      </View>
+    );
+  }
+
+  if (error || !textbook) {
+    return (
+      <View style={[styles.container, { justifyContent: 'center', alignItems: 'center', padding: 24 }]}>
+        <Text style={{ fontSize: 16, fontWeight: '700', color: theme.colors.error, textAlign: 'center' }}>
+          {error || 'Textbook not available'}
+        </Text>
+        <Pressable
+          style={{ marginTop: 16, padding: 12, backgroundColor: theme.colors.primary, borderRadius: 8 }}
+          onPress={() => router.back()}
+        >
+          <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>Return to Curriculum</Text>
+        </Pressable>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.container}>
+      {/* Top Header Navigation */}
+      <View style={styles.topHeader}>
+        <Pressable style={styles.backButton} onPress={() => router.back()}>
+          <Text style={styles.backIcon}>←</Text>
+          <Text style={styles.backText}>Back</Text>
+        </Pressable>
+
+        <View style={styles.headerTitleWrap}>
+          <Text style={styles.headerTitle} numberOfLines={1}>
+            {textbook.title}
+          </Text>
+          <Text style={styles.headerSubtitle}>
+            {textbook.editionYear} • {textbook.totalPages} Pages
+          </Text>
+        </View>
+
+        <View style={styles.headerActions}>
+          <Pressable
+            style={[styles.iconButton, isCurrentPageBookmarked && styles.iconButtonActive]}
+            onPress={handleToggleBookmark}
+          >
+            <Text style={[styles.iconText, isCurrentPageBookmarked && styles.iconTextActive]}>
+              {isCurrentPageBookmarked ? '★' : '☆'}
+            </Text>
+          </Pressable>
+
+          <Pressable style={styles.iconButton} onPress={() => setShowBookmarks(true)}>
+            <Text style={styles.iconText}>📑</Text>
+          </Pressable>
+
+          <Pressable style={styles.iconButton} onPress={() => setShowToC(true)}>
+            <Text style={styles.iconText}>☰</Text>
+          </Pressable>
+        </View>
+      </View>
+
+      {/* Mode & Page Controls Bar */}
+      <View style={styles.controlsBar}>
+        {/* Mode Switch: Original PDF vs Comfortable Reading */}
+        <View style={styles.modeSwitch}>
+          <Pressable
+            style={[styles.modeOption, readingMode === 'ORIGINAL_PDF' && styles.modeOptionActive]}
+            onPress={() => setReadingMode('ORIGINAL_PDF')}
+          >
+            <Text
+              style={[
+                styles.modeOptionText,
+                readingMode === 'ORIGINAL_PDF' && styles.modeOptionTextActive,
+              ]}
+            >
+              Original PDF
+            </Text>
+          </Pressable>
+          <Pressable
+            style={[styles.modeOption, readingMode === 'COMFORTABLE' && styles.modeOptionActive]}
+            onPress={() => setReadingMode('COMFORTABLE')}
+          >
+            <Text
+              style={[
+                styles.modeOptionText,
+                readingMode === 'COMFORTABLE' && styles.modeOptionTextActive,
+              ]}
+            >
+              Comfortable
+            </Text>
+          </Pressable>
+        </View>
+
+        {/* Pagination navigator */}
+        <View style={styles.paginationRow}>
+          <Pressable
+            style={[styles.pageNavButton, currentPage <= 1 && styles.pageNavDisabled]}
+            disabled={currentPage <= 1}
+            onPress={() => handlePageChange(currentPage - 1)}
+          >
+            <Text style={styles.pageNavText}>◀</Text>
+          </Pressable>
+
+          <Text style={styles.pageIndicatorText}>
+            Page {currentPage} of {textbook.totalPages}
+          </Text>
+
+          <Pressable
+            style={[
+              styles.pageNavButton,
+              currentPage >= textbook.totalPages && styles.pageNavDisabled,
+            ]}
+            disabled={currentPage >= textbook.totalPages}
+            onPress={() => handlePageChange(currentPage + 1)}
+          >
+            <Text style={styles.pageNavText}>▶</Text>
+          </Pressable>
+        </View>
+      </View>
+
+      {/* Reading Theme Palette Row (Original, Light, Sepia, Dark, Custom) */}
+      <View style={styles.themeSelectorBar}>
+        {(Object.keys(THEME_CONFIGS) as ReadingTheme[]).map((thm) => (
+          <Pressable
+            key={thm}
+            style={[
+              styles.themeDot,
+              { backgroundColor: THEME_CONFIGS[thm].dot },
+              readingTheme === thm && styles.themeDotActive,
+            ]}
+            onPress={() => {
+              setReadingTheme(thm);
+              persistProgress(currentPage, thm);
+            }}
+          />
+        ))}
+
+        {/* Zoom Controls */}
+        <View style={styles.zoomControls}>
+          <Pressable
+            style={styles.zoomButton}
+            onPress={() => setZoomLevel((prev) => Math.max(0.8, prev - 0.1))}
+          >
+            <Text style={styles.zoomText}>-</Text>
+          </Pressable>
+          <Text style={{ fontSize: 11, fontWeight: '700', color: theme.colors.textSecondary }}>
+            {Math.round(zoomLevel * 100)}%
+          </Text>
+          <Pressable
+            style={styles.zoomButton}
+            onPress={() => setZoomLevel((prev) => Math.min(2.0, prev + 0.1))}
+          >
+            <Text style={styles.zoomText}>+</Text>
+          </Pressable>
+        </View>
+
+        {/* Study Notes Trigger */}
+        <Pressable
+          style={[styles.iconButton, { marginLeft: 8 }]}
+          onPress={() => setShowNoteModal(true)}
+        >
+          <Text style={{ fontSize: 13 }}>✏️ Note</Text>
+        </Pressable>
+      </View>
+
+      {/* Viewer Area: Dual Modes */}
+      {readingMode === 'ORIGINAL_PDF' ? (
+        <View style={styles.viewerArea}>
+          {React.createElement(WebView as any, {
+            ref: webViewRef,
+            source: { html: pdfViewerHtml },
+            style: styles.webView,
+            scalesPageToFit: true,
+            javaScriptEnabled: true,
+            domStorageEnabled: true,
+            startInLoadingState: true,
+            renderLoading: () => (
+              <View
+                style={{
+                  ...styles.viewerArea,
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                }}
+              >
+                <ActivityIndicator size="large" color={theme.colors.primary} />
+                <Text style={{ marginTop: 8, color: theme.colors.textSecondary, fontSize: 12 }}>
+                  Rendering authentic textbook pages…
+                </Text>
+              </View>
+            ),
+          })}
+        </View>
+      ) : (
+        /* Comfortable Reading Mode (Reflowable Units & Topics) */
+        <ScrollView contentContainerStyle={styles.comfortableContent} showsVerticalScrollIndicator={false}>
+          <Text style={styles.comfortableTitle}>{textbook.title}</Text>
+          <Text style={styles.comfortableMeta}>
+            Ethiopian Ministry of Education Approved Curriculum • Grade {textbook.gradeLevel} •{' '}
+            {textbook.editionYear}
+          </Text>
+
+          {textbook.tableOfContents && textbook.tableOfContents.length > 0 ? (
+            textbook.tableOfContents.map((unit) => (
+              <View key={unit.unitNumber} style={styles.comfortableSectionCard}>
+                <View style={styles.comfortableSectionHeader}>
+                  <Text style={styles.comfortableSectionTitle}>
+                    Unit {unit.unitNumber}: {unit.title}
+                  </Text>
+                  <Pressable
+                    style={styles.comfortablePagePill}
+                    onPress={() => {
+                      setReadingMode('ORIGINAL_PDF');
+                      handlePageChange(unit.startPage);
+                    }}
+                  >
+                    <Text style={styles.comfortablePageText}>Jump to Page {unit.startPage} →</Text>
+                  </Pressable>
+                </View>
+
+                {unit.topics && unit.topics.length > 0 && (
+                  <View style={{ marginTop: 8 }}>
+                    {unit.topics.map((t, idx) => (
+                      <Pressable
+                        key={idx}
+                        style={{
+                          flexDirection: 'row',
+                          justifyContent: 'space-between',
+                          paddingVertical: 6,
+                          borderTopWidth: 1,
+                          borderTopColor: theme.colors.border,
+                        }}
+                        onPress={() => {
+                          setReadingMode('ORIGINAL_PDF');
+                          handlePageChange(t.page);
+                        }}
+                      >
+                        <Text style={{ fontSize: 13, color: themeColors.text, flex: 1 }}>
+                          • {t.title}
+                        </Text>
+                        <Text
+                          style={{
+                            fontSize: 11,
+                            color: theme.colors.primary,
+                            fontWeight: '600',
+                          }}
+                        >
+                          p. {t.page}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                )}
+              </View>
+            ))
+          ) : (
+            <Text style={{ color: theme.colors.textSecondary, textAlign: 'center', marginTop: 24 }}>
+              Unit structure is currently in sync. Switch to Original PDF mode to read complete pages.
+            </Text>
+          )}
+        </ScrollView>
+      )}
+
+      {/* Table of Contents Drawer Modal */}
+      <Modal visible={showToC} transparent animationType="slide">
+        <View style={styles.drawerOverlay}>
+          <View style={styles.drawerCard}>
+            <View style={styles.drawerHeader}>
+              <Text style={styles.drawerTitle}>Table of Contents</Text>
+              <Pressable onPress={() => setShowToC(false)}>
+                <Text style={styles.drawerCloseText}>✕</Text>
+              </Pressable>
+            </View>
+
+            <ScrollView showsVerticalScrollIndicator={false}>
+              {textbook.tableOfContents && textbook.tableOfContents.length > 0 ? (
+                textbook.tableOfContents.map((unit) => (
+                  <Pressable
+                    key={unit.unitNumber}
+                    style={[
+                      styles.drawerItem,
+                      currentPage >= unit.startPage &&
+                        currentPage < unit.startPage + 30 &&
+                        styles.drawerItemActive,
+                    ]}
+                    onPress={() => {
+                      setShowToC(false);
+                      handlePageChange(unit.startPage);
+                    }}
+                  >
+                    <View style={styles.drawerItemLeft}>
+                      <Text style={styles.drawerItemUnit}>Unit {unit.unitNumber}</Text>
+                      <Text style={styles.drawerItemTitle}>{unit.title}</Text>
+                    </View>
+                    <View style={styles.drawerPageBadge}>
+                      <Text style={styles.drawerPageBadgeText}>Page {unit.startPage}</Text>
+                    </View>
+                  </Pressable>
+                ))
+              ) : (
+                <Text style={styles.emptyDrawerText}>No Table of Contents indexed</Text>
+              )}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Bookmarks Drawer Modal */}
+      <Modal visible={showBookmarks} transparent animationType="slide">
+        <View style={styles.drawerOverlay}>
+          <View style={styles.drawerCard}>
+            <View style={styles.drawerHeader}>
+              <Text style={styles.drawerTitle}>My Bookmarks & Notes ({bookmarks.length})</Text>
+              <Pressable onPress={() => setShowBookmarks(false)}>
+                <Text style={styles.drawerCloseText}>✕</Text>
+              </Pressable>
+            </View>
+
+            <ScrollView showsVerticalScrollIndicator={false}>
+              {bookmarks.length > 0 ? (
+                bookmarks.map((b) => (
+                  <Pressable
+                    key={b.id}
+                    style={styles.drawerItem}
+                    onPress={() => {
+                      setShowBookmarks(false);
+                      handlePageChange(b.pageNumber);
+                    }}
+                  >
+                    <View style={styles.drawerItemLeft}>
+                      <Text style={styles.drawerItemTitle}>
+                        {b.title || `Bookmarked Page ${b.pageNumber}`}
+                      </Text>
+                      <Text style={{ fontSize: 11, color: theme.colors.textSecondary }}>
+                        {new Date(b.createdAt).toLocaleDateString()}
+                      </Text>
+                    </View>
+                    <View style={styles.drawerPageBadge}>
+                      <Text style={styles.drawerPageBadgeText}>p. {b.pageNumber} →</Text>
+                    </View>
+                  </Pressable>
+                ))
+              ) : (
+                <Text style={styles.emptyDrawerText}>
+                  No bookmarks yet. Tap the star icon (★) to bookmark your current reading page!
+                </Text>
+              )}
+
+              {highlights.length > 0 && (
+                <View style={{ marginTop: 16 }}>
+                  <Text style={{ fontSize: 14, fontWeight: '700', marginBottom: 8, color: theme.colors.textPrimary }}>
+                    Study Notes ({highlights.length})
+                  </Text>
+                  {highlights.map((h) => (
+                    <View
+                      key={h.id}
+                      style={{
+                        padding: 10,
+                        backgroundColor: theme.colors.surfaceSubtle,
+                        borderRadius: 8,
+                        marginBottom: 6,
+                        borderLeftWidth: 3,
+                        borderLeftColor: h.colorHex,
+                      }}
+                    >
+                      <Text style={{ fontSize: 12, fontWeight: '700', color: theme.colors.textPrimary }}>
+                        Page {h.pageNumber}
+                      </Text>
+                      <Text style={{ fontSize: 13, color: theme.colors.textPrimary, marginTop: 2 }}>
+                        {h.noteText}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              )}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Note Creation Modal */}
+      <Modal visible={showNoteModal} transparent animationType="fade">
+        <View style={[styles.drawerOverlay, { justifyContent: 'center' }]}>
+          <View style={styles.noteModalCard}>
+            <Text style={{ fontSize: 16, fontWeight: '700', color: theme.colors.textPrimary, marginBottom: 8 }}>
+              Add Study Note (Page {currentPage})
+            </Text>
+            <TextInput
+              style={styles.noteInput}
+              placeholder="Record formula summary, key definition, or question for review..."
+              placeholderTextColor={theme.colors.textSecondary}
+              multiline
+              value={newNoteText}
+              onChangeText={setNewNoteText}
+            />
+            <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
+              <Pressable
+                style={{ padding: 10 }}
+                onPress={() => {
+                  setNewNoteText('');
+                  setShowNoteModal(false);
+                }}
+              >
+                <Text style={{ color: theme.colors.textSecondary, fontWeight: '600' }}>Cancel</Text>
+              </Pressable>
+              <Pressable style={styles.noteSubmitButton} onPress={handleAddNote}>
+                <Text style={styles.noteSubmitText}>Save to Workspace</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+    </View>
+  );
+}

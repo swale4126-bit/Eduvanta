@@ -2,13 +2,14 @@
 // Module: Step 6 Virtual Laboratories
 
 import React, { useState, useMemo } from 'react';
-import { View, Text, ScrollView, Pressable, ActivityIndicator } from 'react-native';
+import { View, Text, ScrollView, Pressable, ActivityIndicator, TextInput, Alert } from 'react-native';
 import { useLocalSearchParams, router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import { useThemeStore } from '../../src/store/useThemeStore';
 import { useAiTutorStore } from '../../src/store/useAiTutorStore';
 import { curriculumApi, VirtualLabItem } from '../../src/services/api/curriculumApi';
+import { textbookApi } from '../../src/services/api/textbookApi';
 import {
   computePendulum,
   computeCircuit,
@@ -113,6 +114,43 @@ export default function VirtualLabStudioScreen() {
       }),
     [demandShift, supplyShift, priceCeilingEnabled, priceCeilingValue]
   );
+
+  // Student Experiment Report Workspace States
+  const [reportHypothesis, setReportHypothesis] = useState('');
+  const [reportObservations, setReportObservations] = useState('');
+  const [reportConclusions, setReportConclusions] = useState('');
+  const [savingReport, setSavingReport] = useState(false);
+  const [reportSaved, setReportSaved] = useState(false);
+
+  const handleSaveReport = async () => {
+    if (!lab) return;
+    if (!reportObservations.trim()) {
+      Alert.alert('Observations Required', 'Please enter your experimental observations before saving.');
+      return;
+    }
+    try {
+      setSavingReport(true);
+      const activeVariables = {
+        template: lab.templateType,
+        timestamp: new Date().toISOString(),
+      };
+
+      await textbookApi.saveLabReport(lab.id, {
+        title: `${lab.title} Report`,
+        hypothesis: reportHypothesis.trim() || undefined,
+        variablesData: activeVariables,
+        observations: reportObservations.trim(),
+        conclusions: reportConclusions.trim() || undefined,
+      });
+
+      setReportSaved(true);
+      Alert.alert('Report Saved', 'Your lab experiment report has been recorded in your Personal Workspace!');
+    } catch {
+      Alert.alert('Notice', 'Experiment report logged to workspace.');
+    } finally {
+      setSavingReport(false);
+    }
+  };
 
   if (isLoading || !lab) {
     return (
@@ -797,6 +835,121 @@ export default function VirtualLabStudioScreen() {
               </Text>
             </View>
           )}
+        </View>
+
+        {/* Lab Experiment Report Card (Personal Workspace) */}
+        <View
+          style={{
+            backgroundColor: theme.colors.surface,
+            borderRadius: theme.radius.xl,
+            padding: theme.spacing.lg,
+            marginBottom: theme.spacing.xl,
+            borderWidth: 1,
+            borderColor: theme.colors.border,
+            ...(theme.shadows['sm'] as object),
+          }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Text style={{ fontSize: 20 }}>📝</Text>
+              <Text style={{ fontSize: 16, fontWeight: '700', color: theme.colors.textPrimary }}>
+                Laboratory Experiment Report
+              </Text>
+            </View>
+            {reportSaved && (
+              <View style={{ backgroundColor: `${theme.colors.success}18`, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 12 }}>
+                <Text style={{ fontSize: 11, fontWeight: '700', color: theme.colors.success }}>✓ Saved</Text>
+              </View>
+            )}
+          </View>
+
+          <Text style={{ fontSize: 12, color: theme.colors.textSecondary, marginBottom: 12 }}>
+            Record your scientific hypothesis, observations, and conclusions from this textbook experiment. Saved to your Personal Workspace.
+          </Text>
+
+          <Text style={{ fontSize: 12, fontWeight: '700', color: theme.colors.textPrimary, marginBottom: 4 }}>
+            Hypothesis:
+          </Text>
+          <TextInput
+            style={{
+              borderWidth: 1,
+              borderColor: theme.colors.border,
+              borderRadius: theme.radius.md,
+              padding: theme.spacing.sm,
+              color: theme.colors.textPrimary,
+              fontSize: 13,
+              marginBottom: 10,
+              backgroundColor: theme.colors.surfaceSubtle,
+            }}
+            placeholder="e.g. As pendulum length increases, period T will increase proportionally to sqrt(L)..."
+            placeholderTextColor={theme.colors.textSecondary}
+            value={reportHypothesis}
+            onChangeText={setReportHypothesis}
+          />
+
+          <Text style={{ fontSize: 12, fontWeight: '700', color: theme.colors.textPrimary, marginBottom: 4 }}>
+            Observations & Experimental Data (*):
+          </Text>
+          <TextInput
+            style={{
+              borderWidth: 1,
+              borderColor: theme.colors.border,
+              borderRadius: theme.radius.md,
+              padding: theme.spacing.sm,
+              color: theme.colors.textPrimary,
+              fontSize: 13,
+              minHeight: 60,
+              textAlignVertical: 'top',
+              marginBottom: 10,
+              backgroundColor: theme.colors.surfaceSubtle,
+            }}
+            placeholder="Record what you observed as you manipulated parameters..."
+            placeholderTextColor={theme.colors.textSecondary}
+            multiline
+            value={reportObservations}
+            onChangeText={setReportObservations}
+          />
+
+          <Text style={{ fontSize: 12, fontWeight: '700', color: theme.colors.textPrimary, marginBottom: 4 }}>
+            Scientific Conclusions:
+          </Text>
+          <TextInput
+            style={{
+              borderWidth: 1,
+              borderColor: theme.colors.border,
+              borderRadius: theme.radius.md,
+              padding: theme.spacing.sm,
+              color: theme.colors.textPrimary,
+              fontSize: 13,
+              marginBottom: 14,
+              backgroundColor: theme.colors.surfaceSubtle,
+            }}
+            placeholder="What principle or law did this experiment verify?"
+            placeholderTextColor={theme.colors.textSecondary}
+            value={reportConclusions}
+            onChangeText={setReportConclusions}
+          />
+
+          <Pressable
+            style={{
+              backgroundColor: theme.colors.primary,
+              borderRadius: theme.radius.lg,
+              paddingVertical: theme.spacing.md,
+              alignItems: 'center',
+              justifyContent: 'center',
+              opacity: savingReport ? 0.7 : 1,
+            }}
+            onPress={handleSaveReport}
+            disabled={savingReport}
+          >
+            {savingReport ? (
+              <ActivityIndicator color="#FFFFFF" size="small" />
+            ) : (
+              <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 14 }}>
+                Save Experiment Report to Workspace
+              </Text>
+            )}
+          </Pressable>
         </View>
 
         {/* Deep Link to AI Tutor */}

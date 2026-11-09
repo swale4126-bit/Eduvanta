@@ -6,12 +6,14 @@ import { practiceRoutes } from '../modules/practice/practice.routes.js';
 import { aiRoutes } from '../modules/ai/ai.routes.js';
 import { adminRoutes } from '../modules/admin/admin.routes.js';
 import { analyticsRoutes } from '../modules/analytics/analytics.routes.js';
+import { textbookRoutes } from '../modules/textbook/textbook.routes.js';
 
 const apiRouter = Router();
 
 // Mount domain routes
 apiRouter.use('/health', healthRoutes);
 apiRouter.use('/curriculum', curriculumRoutes);
+apiRouter.use('/textbooks', textbookRoutes);
 apiRouter.use('/auth', authRoutes);
 apiRouter.use('/practice', practiceRoutes);
 apiRouter.use('/ai', aiRoutes);

@@ -1,6 +1,7 @@
 // Practice Controller — Request Handlers for Assessments, Mock Exams & Practice Sessions
 
 import { Request, Response, NextFunction } from 'express';
+import fs from 'fs';
 import { z } from 'zod';
 import { practiceService } from './practice.service.js';
 import { examService } from './exam.service.js';
@@ -214,6 +215,51 @@ export class PracticeController {
         message: 'Exam history retrieved successfully',
         data: history,
       });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async streamExamPdf(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const examId = String(req.params.examId);
+      const type = req.query.type === 'solution' ? 'solution' : 'paper';
+
+      const fullPath = await examService.getExamPdfPath(examId, type);
+      const stat = fs.statSync(fullPath);
+      const fileSize = stat.size;
+      const range = req.headers.range;
+
+      if (range) {
+        const parts = range.replace(/bytes=/, '').split('-');
+        const start = parseInt(parts[0], 10);
+        const end = parts[1] ? parseInt(parts[1], 10) : fileSize - 1;
+
+        if (start >= fileSize) {
+          res.status(416).send('Requested range not satisfiable\n' + start + ' >= ' + fileSize);
+          return;
+        }
+
+        const chunksize = (end - start) + 1;
+        const file = fs.createReadStream(fullPath, { start, end });
+        const head = {
+          'Content-Range': `bytes ${start}-${end}/${fileSize}`,
+          'Accept-Ranges': 'bytes',
+          'Content-Length': chunksize,
+          'Content-Type': 'application/pdf',
+        };
+
+        res.writeHead(206, head);
+        file.pipe(res);
+      } else {
+        const head = {
+          'Content-Length': fileSize,
+          'Content-Type': 'application/pdf',
+          'Accept-Ranges': 'bytes',
+        };
+        res.writeHead(200, head);
+        fs.createReadStream(fullPath).pipe(res);
+      }
     } catch (error) {
       next(error);
     }

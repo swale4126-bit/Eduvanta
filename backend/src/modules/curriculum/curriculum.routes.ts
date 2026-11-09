@@ -2,6 +2,7 @@
 
 import { Router } from 'express';
 import { curriculumController } from './curriculum.controller.js';
+import { authenticate } from '../../middleware/auth.middleware.js';
 
 const router = Router();
 
@@ -28,6 +29,12 @@ router.get('/labs', (req, res, next) => curriculumController.getVirtualLabs(req,
 
 // /api/v1/curriculum/labs/:labId
 router.get('/labs/:labId', (req, res, next) => curriculumController.getVirtualLab(req, res, next));
+
+// Lab Experiment Reports & Student Workspace
+router.post('/labs/:labId/reports', authenticate, (req, res, next) => curriculumController.saveLabReport(req, res, next));
+router.get('/labs/:labId/reports', authenticate, (req, res, next) => curriculumController.getLabReports(req, res, next));
+router.get('/reports/my-workspace', authenticate, (req, res, next) => curriculumController.getLabReports(req, res, next));
+router.delete('/reports/:reportId', authenticate, (req, res, next) => curriculumController.deleteLabReport(req, res, next));
 
 // ==========================================
 // Grade 9-12 Concept Progression & Prerequisites

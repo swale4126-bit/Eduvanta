@@ -35,6 +35,9 @@ router.get('/exams/user/history', authenticate, (req, res, next) => practiceCont
 // GET /api/v1/practice/exams/:examId
 router.get('/exams/:examId', (req, res, next) => practiceController.getExamDetails(req, res, next));
 
+// GET /api/v1/practice/exams/:examId/pdf (Stream original exam paper or solution booklet)
+router.get('/exams/:examId/pdf', (req, res, next) => practiceController.streamExamPdf(req, res, next));
+
 // POST /api/v1/practice/exams/:examId/start
 router.post('/exams/:examId/start', (req, res, next) => practiceController.startExam(req, res, next));
 

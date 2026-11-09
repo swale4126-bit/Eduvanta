@@ -1,0 +1,156 @@
+import { apiClient } from './apiClient';
+
+export interface TableOfContentsTopic {
+  title: string;
+  page: number;
+}
+
+export interface TableOfContentsUnit {
+  unitNumber: number;
+  title: string;
+  startPage: number;
+  topics?: TableOfContentsTopic[];
+}
+
+export interface TextbookBookmark {
+  id: string;
+  pageNumber: number;
+  title?: string;
+  createdAt: string;
+}
+
+export interface TextbookHighlight {
+  id: string;
+  pageNumber: number;
+  colorHex: string;
+  selectedText?: string;
+  noteText?: string;
+  createdAt: string;
+}
+
+export interface TextbookProgress {
+  lastReadPage: number;
+  totalPages: number;
+  percentComplete: number;
+  preferredTheme: string;
+  zoomLevel: number;
+}
+
+export interface TextbookDetails {
+  id: string;
+  subjectId: string;
+  title: string;
+  gradeLevel: number;
+  totalPages: number;
+  fileSizeBytes: number;
+  editionYear: string;
+  tableOfContents: TableOfContentsUnit[];
+  subject: {
+    id: string;
+    name: string;
+    code: string;
+    colorHex: string;
+    stream: string;
+    grade: {
+      level: number;
+      name: string;
+    };
+  };
+  userProgress?: TextbookProgress | null;
+  bookmarks?: TextbookBookmark[];
+  highlights?: TextbookHighlight[];
+}
+
+export const textbookApi = {
+  async fetchTextbooks(gradeLevel?: number, stream?: string) {
+    const params: any = {};
+    if (gradeLevel) params.gradeLevel = gradeLevel;
+    if (stream) params.stream = stream;
+    const response = await apiClient.get('/textbooks', { params });
+    return response.data.data;
+  },
+
+  async fetchTextbookBySubject(subjectId: string): Promise<TextbookDetails> {
+    const response = await apiClient.get(`/textbooks/subject/${subjectId}`);
+    return response.data.data;
+  },
+
+  async fetchTextbookById(textbookId: string): Promise<TextbookDetails> {
+    const response = await apiClient.get(`/textbooks/${textbookId}`);
+    return response.data.data;
+  },
+
+  getPdfStreamUrl(textbookId: string): string {
+    const base = apiClient.defaults.baseURL || 'http://localhost:5000/api/v1';
+    return `${base}/textbooks/${textbookId}/pdf`;
+  },
+
+  getExamPdfStreamUrl(examId: string, type: 'paper' | 'solution' = 'paper'): string {
+    const base = apiClient.defaults.baseURL || 'http://localhost:5000/api/v1';
+    return `${base}/practice/exams/${examId}/pdf?type=${type}`;
+  },
+
+  async saveProgress(textbookId: string, data: {
+    lastReadPage: number;
+    preferredTheme?: string;
+    zoomLevel?: number;
+  }): Promise<TextbookProgress> {
+    const response = await apiClient.post(`/textbooks/${textbookId}/progress`, data);
+    return response.data.data;
+  },
+
+  async fetchBookmarks(textbookId: string): Promise<TextbookBookmark[]> {
+    const response = await apiClient.get(`/textbooks/${textbookId}/bookmarks`);
+    return response.data.data;
+  },
+
+  async addBookmark(textbookId: string, pageNumber: number, title?: string): Promise<TextbookBookmark> {
+    const response = await apiClient.post(`/textbooks/${textbookId}/bookmarks`, { pageNumber, title });
+    return response.data.data;
+  },
+
+  async deleteBookmark(textbookId: string, bookmarkId: string): Promise<void> {
+    await apiClient.delete(`/textbooks/${textbookId}/bookmarks/${bookmarkId}`);
+  },
+
+  async fetchHighlights(textbookId: string): Promise<TextbookHighlight[]> {
+    const response = await apiClient.get(`/textbooks/${textbookId}/highlights`);
+    return response.data.data;
+  },
+
+  async addHighlight(textbookId: string, data: {
+    pageNumber: number;
+    colorHex?: string;
+    selectedText?: string;
+    noteText?: string;
+  }): Promise<TextbookHighlight> {
+    const response = await apiClient.post(`/textbooks/${textbookId}/highlights`, data);
+    return response.data.data;
+  },
+
+  async deleteHighlight(textbookId: string, highlightId: string): Promise<void> {
+    await apiClient.delete(`/textbooks/${textbookId}/highlights/${highlightId}`);
+  },
+
+  // Lab Experiment Reports
+  async saveLabReport(labId: string, data: {
+    title: string;
+    hypothesis?: string;
+    variablesData: any;
+    observations: string;
+    conclusions?: string;
+  }) {
+    const response = await apiClient.post(`/curriculum/labs/${labId}/reports`, data);
+    return response.data.data;
+  },
+
+  async fetchLabReports(labId?: string) {
+    const url = labId ? `/curriculum/labs/${labId}/reports` : `/curriculum/reports/my-workspace`;
+    const response = await apiClient.get(url);
+    return response.data.data;
+  },
+
+  async deleteLabReport(reportId: string) {
+    await apiClient.delete(`/curriculum/reports/${reportId}`);
+  }
+};

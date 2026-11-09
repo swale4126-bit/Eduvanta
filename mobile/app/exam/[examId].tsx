@@ -136,24 +136,32 @@ export default function ExamDetailsScreen() {
             </View>
           </View>
 
-          {/* Archived Document Provenance Badges */}
+          {/* Archived Document Provenance & Direct PDF Readers */}
           {(exam?.originalPdfUrl || exam?.answerPdfUrl) && (
             <View style={styles.documentsRow}>
               {exam.originalPdfUrl && (
-                <View style={styles.docBadge}>
-                  <Ionicons name="document-attach-outline" size={14} color={theme.colors.primary} />
-                  <Text style={styles.docBadgeText} numberOfLines={1}>
-                    Original Booklet: {exam.originalPdfUrl}
+                <TouchableOpacity
+                  style={[styles.docBadge, { borderColor: theme.colors.primary, borderWidth: 1 }]}
+                  onPress={() => router.push(`/textbook/${exam.id}?examId=${exam.id}&type=paper` as any)}
+                  activeOpacity={0.7}
+                >
+                  <Ionicons name="document-text-outline" size={16} color={theme.colors.primary} />
+                  <Text style={[styles.docBadgeText, { color: theme.colors.primary, fontWeight: '700' }]} numberOfLines={1}>
+                    Read Original Question Paper PDF →
                   </Text>
-                </View>
+                </TouchableOpacity>
               )}
               {exam.answerPdfUrl && (
-                <View style={styles.docBadge}>
-                  <Ionicons name="key-outline" size={14} color={theme.colors.success} />
-                  <Text style={styles.docBadgeText} numberOfLines={1}>
-                    Verified Solutions: {exam.answerPdfUrl}
+                <TouchableOpacity
+                  style={[styles.docBadge, { borderColor: theme.colors.success, borderWidth: 1 }]}
+                  onPress={() => router.push(`/textbook/${exam.id}?examId=${exam.id}&type=solution` as any)}
+                  activeOpacity={0.7}
+                >
+                  <Ionicons name="checkmark-done-circle-outline" size={16} color={theme.colors.success} />
+                  <Text style={[styles.docBadgeText, { color: theme.colors.success, fontWeight: '700' }]} numberOfLines={1}>
+                    Read Official Verified Solution Booklet PDF →
                   </Text>
-                </View>
+                </TouchableOpacity>
               )}
             </View>
           )}

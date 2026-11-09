@@ -39,8 +39,8 @@ const STREAMS = [
   { id: 'SOCIAL_SCIENCE', label: 'Social Science' },
 ];
 
-const NATURAL_SUBJECTS = ['Physics', 'Chemistry', 'Biology', 'Mathematics', 'English'];
-const SOCIAL_SUBJECTS = ['History', 'Geography', 'Economics', 'Mathematics', 'English'];
+const NATURAL_SUBJECTS = ['Physics', 'Chemistry', 'Biology', 'Mathematics', 'English', 'Scholastic Aptitude'];
+const SOCIAL_SUBJECTS = ['History', 'Geography', 'Economics', 'Mathematics', 'English', 'Scholastic Aptitude'];
 const GENERAL_SUBJECTS = ['Physics', 'Chemistry', 'Biology', 'Mathematics', 'English', 'History', 'Geography', 'Citizenship'];
 
 const SOURCE_FILTERS: Array<{ id: 'ALL' | 'TEXTBOOK_EXERCISE' | 'PAST_ENTRANCE_EXAM' | 'AI_GENERATED'; label: string; icon: string }> = [
@@ -467,24 +467,30 @@ export default function PracticeScreen() {
                     </View>
                   </View>
 
-                  {/* Document Attachment Badges */}
+                  {/* Direct PDF Reader Actions */}
                   {(exam.originalPdfUrl || exam.answerPdfUrl) && (
-                    <View style={styles.cardDocRow}>
+                    <View style={{ flexDirection: 'row', gap: 6, marginVertical: 8 }}>
                       {exam.originalPdfUrl && (
-                        <View style={styles.cardDocTag}>
-                          <Ionicons name="document-attach-outline" size={12} color={theme.colors.primary} />
-                          <Text style={styles.cardDocText} numberOfLines={1}>
-                            {exam.originalPdfUrl}
+                        <Pressable
+                          style={[styles.cardDocTag, { backgroundColor: `${theme.colors.primary}12`, borderColor: theme.colors.primary, borderWidth: 1 }]}
+                          onPress={() => router.push(`/textbook/${exam.id}?examId=${exam.id}&type=paper` as any)}
+                        >
+                          <Ionicons name="document-text-outline" size={12} color={theme.colors.primary} />
+                          <Text style={[styles.cardDocText, { color: theme.colors.primary, fontWeight: '700' }]}>
+                            Read Question PDF →
                           </Text>
-                        </View>
+                        </Pressable>
                       )}
                       {exam.answerPdfUrl && (
-                        <View style={styles.cardDocTag}>
-                          <Ionicons name="key-outline" size={12} color={theme.colors.success} />
-                          <Text style={styles.cardDocText} numberOfLines={1}>
-                            {exam.answerPdfUrl}
+                        <Pressable
+                          style={[styles.cardDocTag, { backgroundColor: `${theme.colors.success}12`, borderColor: theme.colors.success, borderWidth: 1 }]}
+                          onPress={() => router.push(`/textbook/${exam.id}?examId=${exam.id}&type=solution` as any)}
+                        >
+                          <Ionicons name="checkmark-done-circle-outline" size={12} color={theme.colors.success} />
+                          <Text style={[styles.cardDocText, { color: theme.colors.success, fontWeight: '700' }]}>
+                            Read Solution PDF →
                           </Text>
-                        </View>
+                        </Pressable>
                       )}
                     </View>
                   )}

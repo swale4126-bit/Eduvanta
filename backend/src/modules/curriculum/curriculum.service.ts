@@ -268,6 +268,70 @@ export class CurriculumService {
   }
 
   /**
+   * Save student lab experiment report to personal workspace
+   */
+  async saveLabExperimentReport(userId: string, labId: string, data: {
+    title: string;
+    hypothesis?: string;
+    variablesData: any;
+    observations: string;
+    conclusions?: string;
+  }) {
+    return prisma.labExperimentReport.create({
+      data: {
+        userId,
+        labId,
+        title: data.title,
+        hypothesis: data.hypothesis,
+        variablesData: data.variablesData,
+        observations: data.observations,
+        conclusions: data.conclusions,
+      },
+      include: {
+        virtualLab: {
+          select: {
+            id: true,
+            title: true,
+            templateType: true,
+            subject: { select: { name: true, colorHex: true } }
+          }
+        }
+      }
+    });
+  }
+
+  /**
+   * Retrieve student lab experiment reports
+   */
+  async getLabExperimentReports(userId: string, labId?: string) {
+    const where: any = { userId };
+    if (labId) where.labId = labId;
+    return prisma.labExperimentReport.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      include: {
+        virtualLab: {
+          select: {
+            id: true,
+            title: true,
+            templateType: true,
+            subject: { select: { name: true, colorHex: true } }
+          }
+        }
+      }
+    });
+  }
+
+  /**
+   * Delete student lab experiment report
+   */
+  async deleteLabExperimentReport(userId: string, reportId: string) {
+    return prisma.labExperimentReport.deleteMany({
+      where: { id: reportId, userId }
+    });
+  }
+
+  /**
    * Retrieve prerequisite topics for a given topic
    */
   async getTopicPrerequisites(topicId: string) {

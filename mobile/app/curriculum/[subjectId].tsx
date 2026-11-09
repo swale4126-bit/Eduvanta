@@ -97,6 +97,47 @@ export default function SubjectDetailsScreen() {
               </View>
             </View>
 
+            {/* Complete Official Textbook Reader Button */}
+            <Pressable
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                backgroundColor: theme.colors.surface,
+                borderWidth: 1.5,
+                borderColor: heroColor,
+                borderRadius: theme.radius.xl,
+                padding: theme.spacing.lg,
+                marginBottom: theme.spacing.xl,
+                ...(theme.shadows['sm'] as object),
+              }}
+              onPress={() => router.push(`/textbook/${subject.id}` as any)}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
+                <View
+                  style={{
+                    width: 44,
+                    height: 44,
+                    borderRadius: theme.radius.md,
+                    backgroundColor: `${heroColor}18`,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Text style={{ fontSize: 22 }}>📖</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 15, fontWeight: '700', color: theme.colors.textPrimary }}>
+                    Read Complete Student Textbook
+                  </Text>
+                  <Text style={{ fontSize: 12, color: theme.colors.textSecondary, marginTop: 2 }}>
+                    Original MoE PDF & Comfortable mode • Bookmarks & Notes
+                  </Text>
+                </View>
+              </View>
+              <Text style={{ fontSize: 16, fontWeight: '700', color: heroColor }}>Read →</Text>
+            </Pressable>
+
             {/* Chapters Section */}
             <Text style={styles.sectionTitle}>Curriculum Chapters</Text>
             <View style={styles.chapterList}>

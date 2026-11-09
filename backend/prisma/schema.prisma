@@ -55,6 +55,10 @@ model User {
   progress        LessonProgress[]
   attempts        AssessmentAttempt[]
   examAttempts    ExamAttempt[]
+  textbookProgress TextbookReadingProgress[]
+  textbookBookmarks TextbookBookmark[]
+  textbookHighlights TextbookHighlight[]
+  experimentReports LabExperimentReport[]
 
   @@index([email])
   @@index([phoneNumber])
@@ -100,6 +104,7 @@ model Subject {
   chapters    Chapter[]
   exams       Exam[]
   virtualLabs VirtualLab[]
+  textbook    Textbook?
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
 
@@ -412,9 +417,97 @@ model VirtualLab {
   learningObjectives String
   parametersConfig   Json       // Default variables, ranges, slider steps, constants
   isVerified         Boolean    @default(true)
+  experimentReports  LabExperimentReport[]
   createdAt          DateTime   @default(now())
   updatedAt          DateTime   @updatedAt
 
   @@index([subjectId])
   @@index([topicId])
+}
+
+// ==========================================
+// 7. Complete Textbook Reading & Personal Workspace
+// ==========================================
+
+model Textbook {
+  id              String                    @id @default(uuid())
+  subjectId       String                    @unique
+  subject         Subject                   @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  title           String
+  gradeLevel      Int                       // 9, 10, 11, 12
+  filePath        String                    // Relative path in backend/content_sources/textbooks
+  totalPages      Int                       @default(1)
+  fileSizeBytes   Int?
+  editionYear     String?                   // e.g. "2023 New Curriculum"
+  tableOfContents Json?                     // [{ unitNumber: 1, title: "Kinematics", startPage: 12 }]
+  createdAt       DateTime                  @default(now())
+  updatedAt       DateTime                  @updatedAt
+
+  readingProgress TextbookReadingProgress[]
+  bookmarks       TextbookBookmark[]
+  highlights      TextbookHighlight[]
+
+  @@index([gradeLevel])
+}
+
+model TextbookReadingProgress {
+  id              String   @id @default(uuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  textbookId      String
+  textbook        Textbook @relation(fields: [textbookId], references: [id], onDelete: Cascade)
+  lastReadPage    Int      @default(1)
+  totalPages      Int      @default(1)
+  percentComplete Float    @default(0)
+  preferredTheme  String   @default("original") // original, light, sepia, dark, custom
+  zoomLevel       Float    @default(1.0)
+  updatedAt       DateTime @updatedAt
+
+  @@unique([userId, textbookId])
+  @@index([userId])
+}
+
+model TextbookBookmark {
+  id         String   @id @default(uuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  textbookId String
+  textbook   Textbook @relation(fields: [textbookId], references: [id], onDelete: Cascade)
+  pageNumber Int
+  title      String?  // e.g. "Unit 2: Vectors & Kinematics"
+  createdAt  DateTime @default(now())
+
+  @@index([userId, textbookId])
+}
+
+model TextbookHighlight {
+  id           String   @id @default(uuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  textbookId   String
+  textbook     Textbook @relation(fields: [textbookId], references: [id], onDelete: Cascade)
+  pageNumber   Int
+  colorHex     String   @default("#FDE047") // Yellow, Green, Pink, Blue
+  selectedText String?
+  noteText     String?  // Attached personal note
+  createdAt    DateTime @default(now())
+
+  @@index([userId, textbookId])
+}
+
+model LabExperimentReport {
+  id            String     @id @default(uuid())
+  userId        String
+  user          User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  labId         String
+  virtualLab    VirtualLab @relation(fields: [labId], references: [id], onDelete: Cascade)
+  title         String
+  hypothesis    String?
+  variablesData Json       // Input variables used in experiment
+  observations  String     // Student notes/observations
+  conclusions   String?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  @@index([userId])
 }

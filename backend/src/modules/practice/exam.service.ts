@@ -476,6 +476,33 @@ export class ExamService {
       completedAt: a.completedAt,
     }));
   }
+
+  async getExamPdfPath(examId: string, type: 'paper' | 'solution' = 'paper'): Promise<string> {
+    const exam = await prisma.exam.findUnique({
+      where: { id: examId },
+      select: { originalPdfUrl: true, answerPdfUrl: true }
+    });
+
+    if (!exam) {
+      throw new Error(`Exam not found: ${examId}`);
+    }
+
+    const relPath = type === 'solution'
+      ? (exam.answerPdfUrl || exam.originalPdfUrl)
+      : (exam.originalPdfUrl || exam.answerPdfUrl);
+
+    if (!relPath) {
+      throw new Error(`No PDF document registered for exam ${examId} (type: ${type})`);
+    }
+
+    const fullPath = (await import('path')).default.resolve(relPath);
+    const fs = (await import('fs')).default;
+    if (!fs.existsSync(fullPath)) {
+      throw new Error(`Exam PDF file not found at ${fullPath}`);
+    }
+
+    return fullPath;
+  }
 }
 
 export const examService = new ExamService();
