@@ -50,14 +50,28 @@ export default function SubjectDetailsScreen() {
             </Text>
           </View>
         ) : !subject ? (
-          <View style={{ paddingVertical: 60, alignItems: 'center' }}>
+          <View style={{ paddingVertical: 60, alignItems: 'center', paddingHorizontal: 20 }}>
             <Text style={{ fontSize: 36 }}>📖</Text>
             <Text style={{ ...theme.typography['h3'], color: theme.colors.textPrimary, marginTop: 12 }}>
               Subject details unavailable
             </Text>
-            <Text style={{ ...theme.typography['bodySmall'], color: theme.colors.textSecondary, marginTop: 4 }}>
+            <Text style={{ ...theme.typography['bodySmall'], color: theme.colors.textSecondary, marginTop: 4, textAlign: 'center' }}>
               Unable to load chapters for this subject.
             </Text>
+            <Pressable
+              style={{
+                marginTop: 20,
+                paddingHorizontal: 24,
+                paddingVertical: 12,
+                backgroundColor: theme.colors.primary,
+                borderRadius: theme.radius.md,
+              }}
+              onPress={() => router.push('/(tabs)/learn')}
+            >
+              <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 14 }}>
+                Browse All Subjects →
+              </Text>
+            </Pressable>
           </View>
         ) : (
           <>

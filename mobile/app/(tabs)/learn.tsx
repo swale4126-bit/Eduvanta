@@ -1,6 +1,6 @@
 // Learn Tab Screen — Connected to live backend with offline fallback
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   View,
   Text,
@@ -14,29 +14,51 @@ import { Ionicons } from '@expo/vector-icons';
 import { ScreenContainer } from '../../src/components/common/ScreenContainer';
 import { SubjectCard } from '../../src/components/cards/SubjectCard';
 import { useThemeStore } from '../../src/store/useThemeStore';
-import { useAppStore } from '../../src/store/useAppStore';
+import { useAppStore, StreamType } from '../../src/store/useAppStore';
 import { useSubjectsQuery } from '../../src/features/curriculum/hooks/useCurriculum';
 import { createLearnScreenStyles } from './learn.styles';
 
+const GRADES = [9, 10, 11, 12];
+
 export default function LearnScreen() {
   const { theme } = useThemeStore();
-  const { selectedGrade, selectedStream } = useAppStore();
+  const {
+    selectedGrade,
+    selectedStream,
+    setSelectedGrade,
+    setSelectedStream,
+  } = useAppStore();
   const styles = React.useMemo(() => createLearnScreenStyles(theme), [theme]);
 
-  // Query live subjects from PostgreSQL backend via TanStack Query
+  // Default to Grade 9 if not set
+  useEffect(() => {
+    if (!selectedGrade) {
+      setSelectedGrade(9);
+    }
+  }, [selectedGrade, setSelectedGrade]);
+
+  const activeGrade = selectedGrade || 9;
+  const isPreparatory = activeGrade >= 11;
+  const activeStream = isPreparatory ? selectedStream || 'NATURAL_SCIENCE' : 'GENERAL';
+
+  // Query live subjects from PostgreSQL backend or offline cache
   const {
     data: subjects = [],
     isLoading,
     isRefetching,
     refetch,
-  } = useSubjectsQuery(selectedGrade, selectedStream);
+  } = useSubjectsQuery(activeGrade, activeStream);
 
-  const streamLabel =
-    selectedGrade && selectedGrade >= 11 && selectedStream && selectedStream !== 'GENERAL'
-      ? selectedStream === 'NATURAL_SCIENCE'
-        ? 'Natural Science'
-        : 'Social Science'
-      : null;
+  const handleGradeSelect = (grade: number) => {
+    setSelectedGrade(grade);
+    if (grade >= 11 && (!selectedStream || selectedStream === 'GENERAL')) {
+      setSelectedStream('NATURAL_SCIENCE');
+    }
+  };
+
+  const handleStreamSelect = (stream: StreamType) => {
+    setSelectedStream(stream);
+  };
 
   const subjectPairs = subjects.reduce<(typeof subjects)[]>((pairs, s, idx) => {
     if (idx % 2 === 0) pairs.push([s]);
@@ -63,43 +85,111 @@ export default function LearnScreen() {
           <Text style={styles.screenTitle}>Learn</Text>
           <Text style={styles.screenSubtitle}>Curriculum-aligned Ethiopian subjects</Text>
 
-          <View style={styles.gradeStreamRow}>
-            {selectedGrade ? (
-              <View
-                style={[
-                  styles.chip,
-                  {
-                    backgroundColor: theme.colors.primaryMuted,
-                    borderColor: theme.colors.primary,
-                  },
-                ]}
-              >
-                <Text style={[styles.chipText, { color: theme.colors.primaryDark }]}>
-                  Grade {selectedGrade}
-                </Text>
-              </View>
-            ) : null}
-
-            {streamLabel ? (
-              <View
-                style={[
-                  styles.chip,
-                  {
-                    backgroundColor: theme.colors.secondaryMuted,
-                    borderColor: theme.colors.secondary,
-                  },
-                ]}
-              >
-                <Text style={[styles.chipText, { color: theme.colors.secondaryDark }]}>
-                  {streamLabel}
-                </Text>
-              </View>
-            ) : null}
+          {/* Grade Selector Pills */}
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
+            {GRADES.map((g) => {
+              const isActive = activeGrade === g;
+              return (
+                <Pressable
+                  key={g}
+                  style={{
+                    flex: 1,
+                    paddingVertical: 8,
+                    borderRadius: theme.radius.md,
+                    backgroundColor: isActive ? theme.colors.primary : theme.colors.surfaceSubtle,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                  onPress={() => handleGradeSelect(g)}
+                >
+                  <Text
+                    style={{
+                      fontSize: 13,
+                      fontWeight: '700',
+                      color: isActive ? '#FFFFFF' : theme.colors.textSecondary,
+                    }}
+                  >
+                    Grade {g}
+                  </Text>
+                </Pressable>
+              );
+            })}
           </View>
 
-          <Pressable style={styles.searchBar} accessibilityRole="search">
+          {/* Stream Selector for Grades 11 and 12 */}
+          {isPreparatory && (
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+              <Pressable
+                style={{
+                  flex: 1,
+                  paddingVertical: 7,
+                  borderRadius: theme.radius.md,
+                  backgroundColor:
+                    activeStream === 'NATURAL_SCIENCE'
+                      ? `${theme.colors.secondary}20`
+                      : theme.colors.surfaceSubtle,
+                  borderWidth: 1.5,
+                  borderColor:
+                    activeStream === 'NATURAL_SCIENCE' ? theme.colors.secondary : 'transparent',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+                onPress={() => handleStreamSelect('NATURAL_SCIENCE')}
+              >
+                <Text
+                  style={{
+                    fontSize: 12,
+                    fontWeight: '700',
+                    color:
+                      activeStream === 'NATURAL_SCIENCE'
+                        ? theme.colors.secondary
+                        : theme.colors.textSecondary,
+                  }}
+                >
+                  🌿 Natural Science
+                </Text>
+              </Pressable>
+
+              <Pressable
+                style={{
+                  flex: 1,
+                  paddingVertical: 7,
+                  borderRadius: theme.radius.md,
+                  backgroundColor:
+                    activeStream === 'SOCIAL_SCIENCE'
+                      ? `${theme.colors.secondary}20`
+                      : theme.colors.surfaceSubtle,
+                  borderWidth: 1.5,
+                  borderColor:
+                    activeStream === 'SOCIAL_SCIENCE' ? theme.colors.secondary : 'transparent',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+                onPress={() => handleStreamSelect('SOCIAL_SCIENCE')}
+              >
+                <Text
+                  style={{
+                    fontSize: 12,
+                    fontWeight: '700',
+                    color:
+                      activeStream === 'SOCIAL_SCIENCE'
+                        ? theme.colors.secondary
+                        : theme.colors.textSecondary,
+                  }}
+                >
+                  🏛️ Social Science
+                </Text>
+              </Pressable>
+            </View>
+          )}
+
+          <Pressable
+            style={styles.searchBar}
+            onPress={() => router.push('/curriculum/progression' as any)}
+            accessibilityRole="button"
+          >
             <Text style={styles.searchIcon}>🔍</Text>
-            <Text style={styles.searchPlaceholder}>Search lessons, topics, chapters…</Text>
+            <Text style={styles.searchPlaceholder}>Search Grade {activeGrade} topics & units…</Text>
           </Pressable>
 
           {/* 4-Year University Entrance Progression Bridge Banner */}

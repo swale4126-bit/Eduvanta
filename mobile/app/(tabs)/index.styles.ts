@@ -1,4 +1,5 @@
-// Home Screen Styles — Module 2
+// Home Screen Styles — Redesigned for All Grades & Educational Pillars
+// Aligned with Eduvanta Master Charter §9.2–9.4
 
 import { StyleSheet } from 'react-native';
 import { Theme } from '../../src/theme/lightTheme';
@@ -6,172 +7,240 @@ import { Theme } from '../../src/theme/lightTheme';
 export const createHomeScreenStyles = (theme: Theme) =>
   StyleSheet.create({
     scrollContent: {
-      paddingBottom: theme.spacing.xxxl,
+      paddingBottom: theme.spacing.xxxl * 2,
     },
-    greetingSection: {
-      paddingTop: theme.spacing.xl,
-      paddingBottom: theme.spacing.base,
+    topHeader: {
+      paddingTop: theme.spacing.lg,
+      paddingBottom: theme.spacing.md,
+    },
+    platformBadgeRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: theme.spacing.xs,
+    },
+    platformBadge: {
+      backgroundColor: `${theme.colors.primary}15`,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: theme.radius.full,
+      borderWidth: 1,
+      borderColor: `${theme.colors.primary}30`,
+    },
+    platformBadgeText: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: theme.colors.primary,
+      textTransform: 'uppercase',
+      letterSpacing: 0.6,
+    },
+    onlineStatusDot: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    dot: {
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+      backgroundColor: '#10B981',
+    },
+    statusText: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: theme.colors.textSecondary,
+    },
+    greetingTitle: {
+      ...(theme.typography['h1'] as object),
+      fontSize: 26,
+      color: theme.colors.textPrimary,
+      fontWeight: '800',
     },
     greetingSubtitle: {
-      ...(theme.typography['caption'] as object),
-      color: theme.colors.textMuted,
-      textTransform: 'uppercase',
-      letterSpacing: 0.8,
-      fontWeight: '600',
-    },
-    greetingName: {
-      ...(theme.typography['h1'] as object),
-      color: theme.colors.textPrimary,
-      marginTop: theme.spacing.xxs,
-    },
-    greetingGrade: {
-      ...(theme.typography['bodySmall'] as object),
+      fontSize: 13,
       color: theme.colors.textSecondary,
-      marginTop: theme.spacing.xxs,
+      marginTop: 2,
     },
 
-    // Section headers
+    // Grade and Stream Selector Bar
+    gradeSelectorContainer: {
+      backgroundColor: theme.colors.surface,
+      borderRadius: theme.radius.xl,
+      padding: theme.spacing.md,
+      marginVertical: theme.spacing.md,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+      ...(theme.shadows['sm'] as object),
+    },
+    gradeSelectorLabel: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: theme.colors.textMuted,
+      textTransform: 'uppercase',
+      letterSpacing: 0.5,
+      marginBottom: theme.spacing.sm,
+    },
+    gradePillsRow: {
+      flexDirection: 'row',
+      gap: 8,
+    },
+    gradePill: {
+      flex: 1,
+      paddingVertical: 10,
+      borderRadius: theme.radius.md,
+      backgroundColor: theme.colors.surfaceSubtle,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1.5,
+      borderColor: 'transparent',
+    },
+    gradePillActive: {
+      backgroundColor: theme.colors.primary,
+      borderColor: theme.colors.primary,
+    },
+    gradePillText: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: theme.colors.textSecondary,
+    },
+    gradePillTextActive: {
+      color: '#FFFFFF',
+    },
+
+    // Stream Selector Row (for Grades 11 & 12)
+    streamSelectorRow: {
+      flexDirection: 'row',
+      gap: 8,
+      marginTop: 10,
+      paddingTop: 10,
+      borderTopWidth: 1,
+      borderTopColor: theme.colors.border,
+    },
+    streamPill: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      paddingVertical: 8,
+      paddingHorizontal: 12,
+      borderRadius: theme.radius.md,
+      backgroundColor: theme.colors.surfaceSubtle,
+      borderWidth: 1.5,
+      borderColor: 'transparent',
+    },
+    streamPillActive: {
+      backgroundColor: `${theme.colors.secondary}15`,
+      borderColor: theme.colors.secondary,
+    },
+    streamPillText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: theme.colors.textSecondary,
+    },
+    streamPillTextActive: {
+      color: theme.colors.secondary,
+    },
+
+    // Section Headers
     sectionHeader: {
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
-      marginTop: theme.spacing.xl,
+      marginTop: theme.spacing.lg,
       marginBottom: theme.spacing.md,
     },
     sectionTitle: {
-      ...(theme.typography['h3'] as object),
+      fontSize: 18,
+      fontWeight: '800',
       color: theme.colors.textPrimary,
     },
     sectionLink: {
-      ...(theme.typography['label'] as object),
+      fontSize: 13,
+      fontWeight: '700',
       color: theme.colors.primary,
-      fontWeight: '600',
     },
 
-    // Continue learning card
-    continueCard: {
-      backgroundColor: theme.colors.primary,
-      borderRadius: theme.radius.xl,
-      padding: theme.spacing.base,
-      ...(theme.shadows['md'] as object),
-    },
-    continueCardLabel: {
-      ...(theme.typography['caption'] as object),
-      color: 'rgba(255,255,255,0.75)',
-      textTransform: 'uppercase',
-      letterSpacing: 0.5,
-      fontWeight: '600',
-    },
-    continueCardTitle: {
-      ...(theme.typography['h3'] as object),
-      color: theme.colors.textInverse,
-      marginTop: theme.spacing.xxs,
-    },
-    continueCardSubtitle: {
-      ...(theme.typography['bodySmall'] as object),
-      color: 'rgba(255,255,255,0.8)',
-      marginTop: theme.spacing.xxs,
-    },
-    continueCardFooter: {
+    // 4 Core Educational Pillars (2x2 Grid)
+    pillarsGrid: {
       flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      marginTop: theme.spacing.md,
+      flexWrap: 'wrap',
+      gap: 12,
     },
-    progressBarContainer: {
-      flex: 1,
-      height: 5,
-      backgroundColor: 'rgba(255,255,255,0.25)',
-      borderRadius: theme.radius.full,
-      marginRight: theme.spacing.md,
-    },
-    progressBarFill: {
-      height: '100%',
-      backgroundColor: theme.colors.textInverse,
-      borderRadius: theme.radius.full,
-    },
-    continueCardProgressText: {
-      ...(theme.typography['caption'] as object),
-      color: 'rgba(255,255,255,0.85)',
-      fontWeight: '600',
-    },
-
-    // Quick actions grid
-    quickActionsGrid: {
-      flexDirection: 'row',
-      gap: theme.spacing.md,
-    },
-    quickActionCard: {
-      flex: 1,
+    pillarCard: {
+      width: '48%',
       backgroundColor: theme.colors.surface,
-      borderRadius: theme.radius.lg,
-      padding: theme.spacing.base,
+      borderRadius: theme.radius.xl,
+      padding: theme.spacing.md,
       borderWidth: 1,
       borderColor: theme.colors.border,
-      alignItems: 'center',
-      gap: theme.spacing.sm,
       ...(theme.shadows['sm'] as object),
     },
-    quickActionIconContainer: {
+    pillarIconContainer: {
+      width: 44,
+      height: 44,
+      borderRadius: theme.radius.lg,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 10,
+    },
+    pillarTitle: {
+      fontSize: 14,
+      fontWeight: '800',
+      color: theme.colors.textPrimary,
+      marginBottom: 3,
+    },
+    pillarSubtitle: {
+      fontSize: 11,
+      color: theme.colors.textSecondary,
+      lineHeight: 15,
+    },
+
+    // Subject Grid (2 Columns)
+    subjectGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 12,
+    },
+    subjectCardCol: {
+      width: '48%',
+    },
+
+    // Progression Bridge Banner
+    progressionBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: '#1E293B',
+      borderRadius: theme.radius.xl,
+      padding: theme.spacing.base,
+      marginTop: theme.spacing.xl,
+      gap: 12,
+      ...(theme.shadows['md'] as object),
+    },
+    progressionIconWrap: {
       width: 44,
       height: 44,
       borderRadius: theme.radius.md,
+      backgroundColor: '#334155',
       alignItems: 'center',
       justifyContent: 'center',
     },
-    quickActionEmoji: {
-      fontSize: 22,
+    progressionContent: {
+      flex: 1,
     },
-    quickActionTitle: {
-      ...(theme.typography['caption'] as object),
-      color: theme.colors.textPrimary,
-      fontWeight: '600',
-      textAlign: 'center',
+    progressionTitle: {
+      fontSize: 15,
+      fontWeight: '800',
+      color: '#FFFFFF',
     },
-
-    // Daily goal card
-    goalCard: {
-      backgroundColor: theme.colors.surface,
-      borderRadius: theme.radius.xl,
-      padding: theme.spacing.base,
-      borderWidth: 1,
-      borderColor: theme.colors.border,
-      ...(theme.shadows['sm'] as object),
+    progressionSubtitle: {
+      fontSize: 12,
+      color: '#94A3B8',
+      marginTop: 2,
     },
-    goalRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-    },
-    goalLabel: {
-      ...(theme.typography['label'] as object),
-      color: theme.colors.textSecondary,
-    },
-    goalValue: {
-      ...(theme.typography['h3'] as object),
-      color: theme.colors.primary,
-    },
-    goalBarTrack: {
-      height: 8,
-      backgroundColor: theme.colors.surfaceSubtle,
-      borderRadius: theme.radius.full,
-      marginTop: theme.spacing.md,
-      overflow: 'hidden',
-    },
-    goalBarFill: {
-      height: '100%',
-      backgroundColor: theme.colors.secondary,
-      borderRadius: theme.radius.full,
-    },
-    goalFooterText: {
-      ...(theme.typography['caption'] as object),
-      color: theme.colors.textMuted,
-      marginTop: theme.spacing.sm,
-    },
-
-    // Subject cards horizontal scroll
-    subjectScrollContent: {
-      gap: theme.spacing.md,
-      paddingRight: theme.spacing.screenPadding,
+    progressionArrow: {
+      fontSize: 18,
+      fontWeight: '700',
+      color: '#38BDF8',
     },
   });

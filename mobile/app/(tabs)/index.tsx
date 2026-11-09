@@ -1,45 +1,60 @@
-// Home Tab Screen — Dashboard (Live-connected with TanStack Query)
+// Home Tab Screen — Redesigned for All Grades & Core Educational Pillars
+// Aligned with Eduvanta Master Charter §9.2–9.4
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   View,
   Text,
   ScrollView,
   Pressable,
-  FlatList,
   ActivityIndicator,
 } from 'react-native';
 import { router } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import { ScreenContainer } from '../../src/components/common/ScreenContainer';
 import { SubjectCard } from '../../src/components/cards/SubjectCard';
 import { useThemeStore } from '../../src/store/useThemeStore';
-import { useAppStore } from '../../src/store/useAppStore';
+import { useAppStore, StreamType } from '../../src/store/useAppStore';
 import { useSubjectsQuery } from '../../src/features/curriculum/hooks/useCurriculum';
 import { createHomeScreenStyles } from './index.styles';
 
-const QUICK_ACTIONS = [
-  { id: 'analytics', emoji: '📊', title: 'Readiness Index', route: '/analytics',      color: '#FEF3C7' },
-  { id: 'ai',        emoji: '🤖', title: 'Ask AI Tutor',   route: '/(tabs)/tutor',    color: '#DBEAFE' },
-  { id: 'practice',  emoji: '📝', title: 'Exam Drill',     route: '/(tabs)/practice', color: '#D1FAE5' },
-  { id: 'labs',      emoji: '🧪', title: 'Virtual Labs',   route: '/labs',            color: '#EDE9FE' },
-];
+const GRADES = [9, 10, 11, 12];
 
 export default function HomeScreen() {
   const { theme } = useThemeStore();
-  const { selectedGrade, selectedStream } = useAppStore();
+  const {
+    selectedGrade,
+    selectedStream,
+    setSelectedGrade,
+    setSelectedStream,
+  } = useAppStore();
+
   const styles = React.useMemo(() => createHomeScreenStyles(theme), [theme]);
 
-  // Live query for subjects
-  const { data: allSubjects = [], isLoading } = useSubjectsQuery(selectedGrade, selectedStream);
-  const subjects = allSubjects.slice(0, 6);
+  // Default to Grade 9 if not set
+  useEffect(() => {
+    if (!selectedGrade) {
+      setSelectedGrade(9);
+    }
+  }, [selectedGrade, setSelectedGrade]);
 
-  const gradeLabel = selectedGrade
-    ? `Grade ${selectedGrade}${
-        selectedGrade >= 11 && selectedStream && selectedStream !== 'GENERAL'
-          ? ` · ${selectedStream === 'NATURAL_SCIENCE' ? 'Natural Science' : 'Social Science'}`
-          : ''
-      }`
-    : 'Select your grade in Profile';
+  const activeGrade = selectedGrade || 9;
+  const isPreparatory = activeGrade >= 11;
+  const activeStream = isPreparatory ? selectedStream || 'NATURAL_SCIENCE' : 'GENERAL';
+
+  // Live or Offline-cached subjects for the selected grade and stream
+  const { data: subjects = [], isLoading } = useSubjectsQuery(activeGrade, activeStream);
+
+  const handleGradeSelect = (grade: number) => {
+    setSelectedGrade(grade);
+    if (grade >= 11 && (!selectedStream || selectedStream === 'GENERAL')) {
+      setSelectedStream('NATURAL_SCIENCE');
+    }
+  };
+
+  const handleStreamSelect = (stream: StreamType) => {
+    setSelectedStream(stream);
+  };
 
   return (
     <ScreenContainer>
@@ -47,96 +62,209 @@ export default function HomeScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* Greeting */}
-        <View style={styles.greetingSection}>
-          <Text style={styles.greetingSubtitle}>Good Evening 👋</Text>
-          <Text style={styles.greetingName}>Welcome to Eduvanta</Text>
-          <Text style={styles.greetingGrade}>{gradeLabel}</Text>
-        </View>
-
-        {/* Continue Learning */}
-        <Pressable
-          style={styles.continueCard}
-          onPress={() => router.push('/curriculum/PHY' as any)}
-          accessibilityRole="button"
-          accessibilityLabel="Continue learning Kinematics"
-        >
-          <Text style={styles.continueCardLabel}>Continue Learning</Text>
-          <Text style={styles.continueCardTitle}>Chapter 3 · Kinematics</Text>
-          <Text style={styles.continueCardSubtitle}>
-            Physics · Grade {selectedGrade ?? 9}
-          </Text>
-          <View style={styles.continueCardFooter}>
-            <View style={styles.progressBarContainer}>
-              <View style={[styles.progressBarFill, { width: '45%' }]} />
+        {/* Top Header & Platform Badge */}
+        <View style={styles.topHeader}>
+          <View style={styles.platformBadgeRow}>
+            <View style={styles.platformBadge}>
+              <Text style={styles.platformBadgeText}>Ethiopian National Curriculum</Text>
             </View>
-            <Text style={styles.continueCardProgressText}>45%</Text>
+            <View style={styles.onlineStatusDot}>
+              <View style={styles.dot} />
+              <Text style={styles.statusText}>Offline-Ready</Text>
+            </View>
           </View>
-        </Pressable>
 
-        {/* Quick Actions */}
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Quick Access</Text>
-        </View>
-        <View style={styles.quickActionsGrid}>
-          {QUICK_ACTIONS.map((action) => (
-            <Pressable
-              key={action.id}
-              style={styles.quickActionCard}
-              onPress={() => router.push(action.route as any)}
-              accessibilityRole="button"
-              accessibilityLabel={action.title}
-            >
-              <View style={[styles.quickActionIconContainer, { backgroundColor: action.color }]}>
-                <Text style={styles.quickActionEmoji}>{action.emoji}</Text>
-              </View>
-              <Text style={styles.quickActionTitle}>{action.title}</Text>
-            </Pressable>
-          ))}
+          <Text style={styles.greetingTitle}>Welcome to Eduvanta</Text>
+          <Text style={styles.greetingSubtitle}>
+            Comprehensive Secondary & University Entrance Learning Platform
+          </Text>
         </View>
 
-        {/* Daily Goal */}
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Daily Goal</Text>
-        </View>
-        <View style={styles.goalCard}>
-          <View style={styles.goalRow}>
-            <Text style={styles.goalLabel}>Study Target</Text>
-            <Text style={styles.goalValue}>30 min</Text>
+        {/* Grade & Stream Interactive Selector Bar */}
+        <View style={styles.gradeSelectorContainer}>
+          <Text style={styles.gradeSelectorLabel}>Select Target Grade Level</Text>
+          <View style={styles.gradePillsRow}>
+            {GRADES.map((g) => {
+              const isActive = activeGrade === g;
+              return (
+                <Pressable
+                  key={g}
+                  style={[styles.gradePill, isActive && styles.gradePillActive]}
+                  onPress={() => handleGradeSelect(g)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Select Grade ${g}`}
+                >
+                  <Text style={[styles.gradePillText, isActive && styles.gradePillTextActive]}>
+                    Grade {g}
+                  </Text>
+                </Pressable>
+              );
+            })}
           </View>
-          <View style={styles.goalBarTrack}>
-            <View style={[styles.goalBarFill, { width: '35%' }]} />
-          </View>
-          <Text style={styles.goalFooterText}>10 of 30 minutes completed today</Text>
-        </View>
 
-        {/* Subjects */}
-        {selectedGrade && (
-          <>
-            <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>Your Subjects</Text>
-              <Pressable onPress={() => router.push('/(tabs)/learn')}>
-                <Text style={styles.sectionLink}>See all</Text>
+          {/* Stream Selector for Grades 11 and 12 */}
+          {isPreparatory && (
+            <View style={styles.streamSelectorRow}>
+              <Pressable
+                style={[
+                  styles.streamPill,
+                  activeStream === 'NATURAL_SCIENCE' && styles.streamPillActive,
+                ]}
+                onPress={() => handleStreamSelect('NATURAL_SCIENCE')}
+                accessibilityRole="button"
+                accessibilityLabel="Natural Science Stream"
+              >
+                <Text style={{ fontSize: 14 }}>🌿</Text>
+                <Text
+                  style={[
+                    styles.streamPillText,
+                    activeStream === 'NATURAL_SCIENCE' && styles.streamPillTextActive,
+                  ]}
+                >
+                  Natural Science
+                </Text>
+              </Pressable>
+
+              <Pressable
+                style={[
+                  styles.streamPill,
+                  activeStream === 'SOCIAL_SCIENCE' && styles.streamPillActive,
+                ]}
+                onPress={() => handleStreamSelect('SOCIAL_SCIENCE')}
+                accessibilityRole="button"
+                accessibilityLabel="Social Science Stream"
+              >
+                <Text style={{ fontSize: 14 }}>🏛️</Text>
+                <Text
+                  style={[
+                    styles.streamPillText,
+                    activeStream === 'SOCIAL_SCIENCE' && styles.streamPillTextActive,
+                  ]}
+                >
+                  Social Science
+                </Text>
               </Pressable>
             </View>
-            {isLoading ? (
-              <ActivityIndicator color={theme.colors.primary} style={{ marginVertical: 20 }} />
-            ) : (
-              <FlatList
-                data={subjects}
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                keyExtractor={(item) => item.code}
-                contentContainerStyle={styles.subjectScrollContent}
-                renderItem={({ item }) => (
-                  <SubjectCard
-                    subject={item}
-                    onPress={() => router.push(`/curriculum/${item.id || item.code}` as any)}
-                  />
-                )}
-              />
-            )}
-          </>
+          )}
+        </View>
+
+        {/* 4 Core Educational Pillars */}
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Learning Portals</Text>
+        </View>
+
+        <View style={styles.pillarsGrid}>
+          {/* Pillar 1: Complete Official Textbooks */}
+          <Pressable
+            style={styles.pillarCard}
+            onPress={() => {
+              const targetSub = subjects[0]?.id || subjects[0]?.code || 'ENG';
+              router.push(`/textbook/${targetSub}` as any);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Read Complete Student Textbooks"
+          >
+            <View style={[styles.pillarIconContainer, { backgroundColor: '#DBEAFE' }]}>
+              <Text style={{ fontSize: 24 }}>📖</Text>
+            </View>
+            <Text style={styles.pillarTitle}>Student Textbooks</Text>
+            <Text style={styles.pillarSubtitle}>
+              Original MoE PDFs • Comfortable Mode • 5 Themes • Bookmarks
+            </Text>
+          </Pressable>
+
+          {/* Pillar 2: Past Entrance Examinations */}
+          <Pressable
+            style={styles.pillarCard}
+            onPress={() => router.push('/(tabs)/practice')}
+            accessibilityRole="button"
+            accessibilityLabel="Past Entrance Examinations"
+          >
+            <View style={[styles.pillarIconContainer, { backgroundColor: '#FEF3C7' }]}>
+              <Text style={{ fontSize: 24 }}>🏆</Text>
+            </View>
+            <Text style={styles.pillarTitle}>Entrance Exams</Text>
+            <Text style={styles.pillarSubtitle}>
+              2014–2018 E.C. Papers • Verified Solution Booklets • Timed CBT
+            </Text>
+          </Pressable>
+
+          {/* Pillar 3: Textbook Virtual Laboratories */}
+          <Pressable
+            style={styles.pillarCard}
+            onPress={() => router.push('/labs' as any)}
+            accessibilityRole="button"
+            accessibilityLabel="Textbook Virtual Laboratories"
+          >
+            <View style={[styles.pillarIconContainer, { backgroundColor: '#EDE9FE' }]}>
+              <Text style={{ fontSize: 24 }}>🧪</Text>
+            </View>
+            <Text style={styles.pillarTitle}>Virtual Labs</Text>
+            <Text style={styles.pillarSubtitle}>
+              Pendulum • Ohm's Circuit • Titration • Enzyme Kinetics • Reports
+            </Text>
+          </Pressable>
+
+          {/* Pillar 4: AI Entrance Exam Question Generator & Tutor */}
+          <Pressable
+            style={styles.pillarCard}
+            onPress={() => router.push('/(tabs)/tutor')}
+            accessibilityRole="button"
+            accessibilityLabel="AI Exam Question Generator"
+          >
+            <View style={[styles.pillarIconContainer, { backgroundColor: '#D1FAE5' }]}>
+              <Text style={{ fontSize: 24 }}>🤖</Text>
+            </View>
+            <Text style={styles.pillarTitle}>AI Tutor & Drills</Text>
+            <Text style={styles.pillarSubtitle}>
+              Entrance-style question generation with step-by-step verified logic
+            </Text>
+          </Pressable>
+        </View>
+
+        {/* 4-Year University Entrance Progression Bridge */}
+        <Pressable
+          style={styles.progressionBanner}
+          onPress={() => router.push('/curriculum/progression' as any)}
+          accessibilityRole="button"
+          accessibilityLabel="View University Entrance Progression Roadmap"
+        >
+          <View style={styles.progressionIconWrap}>
+            <Ionicons name="git-network-outline" size={24} color="#38BDF8" />
+          </View>
+          <View style={styles.progressionContent}>
+            <Text style={styles.progressionTitle}>Entrance Preparation Roadmap</Text>
+            <Text style={styles.progressionSubtitle}>
+              See how Grade {activeGrade} concepts progressively build to the University Entrance Exam
+            </Text>
+          </View>
+          <Text style={styles.progressionArrow}>→</Text>
+        </Pressable>
+
+        {/* All Subjects Grid */}
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>
+            Grade {activeGrade} Subjects ({subjects.length})
+          </Text>
+          <Pressable onPress={() => router.push('/(tabs)/learn')}>
+            <Text style={styles.sectionLink}>View Units & Topics →</Text>
+          </Pressable>
+        </View>
+
+        {isLoading ? (
+          <ActivityIndicator color={theme.colors.primary} style={{ marginVertical: 30 }} />
+        ) : (
+          <View style={styles.subjectGrid}>
+            {subjects.map((item) => (
+              <View key={item.code} style={styles.subjectCardCol}>
+                <SubjectCard
+                  subject={item}
+                  size="large"
+                  onPress={() => router.push(`/curriculum/${item.id || item.code}` as any)}
+                />
+              </View>
+            ))}
+          </View>
         )}
       </ScrollView>
     </ScreenContainer>

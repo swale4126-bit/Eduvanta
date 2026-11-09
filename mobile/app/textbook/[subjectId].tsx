@@ -82,7 +82,43 @@ export default function TextbookReaderScreen() {
         setLoading(true);
         setError(null);
 
-        if (subjectId) {
+        if (examId) {
+          // Exam Booklet PDF mode
+          const isSolution = type === 'solution';
+          setTextbook({
+            id: `exam-${examId}`,
+            subjectId: examId,
+            title: isSolution
+              ? 'National Entrance Examination — Verified Solution Booklet'
+              : 'National University Entrance Examination — Question Paper',
+            gradeLevel: 12,
+            totalPages: 48,
+            fileSizeBytes: 18500000,
+            editionYear: 'Official National Examination Archive (2014–2018 E.C.)',
+            tableOfContents: [
+              { unitNumber: 1, title: 'Section 1: General Directions & Questions 1–25', startPage: 1 },
+              { unitNumber: 2, title: 'Section 2: Questions 26–50', startPage: 14 },
+              { unitNumber: 3, title: 'Section 3: Questions 51–75 & Analytical Explanations', startPage: 28 },
+            ],
+            subject: {
+              id: examId,
+              name: 'Entrance Examination',
+              code: 'EXAM',
+              colorHex: '#6366F1',
+              stream: 'GENERAL',
+              grade: { level: 12, name: 'Grade 12' },
+            },
+            userProgress: {
+              lastReadPage: 1,
+              totalPages: 48,
+              percentComplete: 0,
+              preferredTheme: 'original',
+              zoomLevel: 1.0,
+            },
+            bookmarks: [],
+            highlights: [],
+          });
+        } else if (subjectId) {
           const data = await textbookApi.fetchTextbookBySubject(subjectId);
           setTextbook(data);
           if (data.userProgress) {
@@ -102,7 +138,7 @@ export default function TextbookReaderScreen() {
     }
 
     loadData();
-  }, [subjectId]);
+  }, [subjectId, examId, type]);
 
   // Persist Reading Progress
   const persistProgress = useCallback(
