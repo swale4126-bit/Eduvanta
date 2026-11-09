@@ -166,10 +166,8 @@ export default function TextbookReaderScreen() {
     // Jump PDF via WebView JS injection
     if (webViewRef.current) {
       webViewRef.current.injectJavaScript(`
-        if (window.PDFViewerApplication) {
-          window.PDFViewerApplication.page = ${clamped};
-        } else {
-          location.hash = "#page=" + ${clamped};
+        if (window.jumpToPage) {
+          window.jumpToPage(${clamped});
         }
         true;
       `);
@@ -213,49 +211,136 @@ export default function TextbookReaderScreen() {
     return '';
   }, [textbook, examId, type]);
 
-  // HTML content for high-fidelity PDF rendering with full zoom, pinch, and non-destructive theme background
+  // HTML content for high-fidelity client-side PDF rendering with PDF.js & theme filters
   const pdfViewerHtml = useMemo(() => {
+    let filterStyle = 'none';
+    if (readingTheme === 'dark') {
+      filterStyle = 'invert(0.9) hue-rotate(180deg) brightness(0.95)';
+    } else if (readingTheme === 'sepia') {
+      filterStyle = 'sepia(0.65) contrast(0.95)';
+    } else if (readingTheme === 'custom') {
+      filterStyle = 'invert(0.85) sepia(0.5) hue-rotate(90deg)';
+    }
+
     return `
       <!DOCTYPE html>
       <html>
         <head>
           <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
+          <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
           <style>
             body, html {
               margin: 0;
               padding: 0;
               width: 100%;
-              height: 100%;
-              overflow: auto;
+              min-height: 100%;
               background-color: ${themeColors.bg};
-              -webkit-overflow-scrolling: touch;
+              color: ${themeColors.text};
+              font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
             }
-            #pdf-container {
+            #container {
+              display: flex;
+              flex-direction: column;
+              align-items: center;
+              padding: 12px 8px;
+              box-sizing: border-box;
+            }
+            #canvas-wrapper {
               width: 100%;
-              height: 100%;
               display: flex;
               justify-content: center;
-              align-items: flex-start;
             }
-            iframe {
-              width: 100%;
-              height: 100%;
-              border: none;
-              background-color: ${themeColors.bg};
+            canvas {
+              max-width: 100%;
+              height: auto !important;
+              box-shadow: 0 4px 14px rgba(0,0,0,0.2);
+              border-radius: 4px;
+              filter: ${filterStyle};
+            }
+            .notice-box {
+              margin: 40px 16px;
+              padding: 24px;
+              background-color: ${readingTheme === 'dark' ? '#1E293B' : '#FFFFFF'};
+              border: 1px solid ${readingTheme === 'dark' ? '#334155' : '#E2E8F0'};
+              border-radius: 12px;
+              text-align: center;
+              box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            }
+            .notice-btn {
+              display: inline-block;
+              margin-top: 14px;
+              padding: 10px 18px;
+              background-color: #2563EB;
+              color: #FFFFFF;
+              font-weight: 700;
+              font-size: 13px;
+              border-radius: 8px;
+              text-decoration: none;
+              cursor: pointer;
             }
           </style>
         </head>
         <body>
-          <div id="pdf-container">
-            <iframe 
-              src="https://docs.google.com/gview?embedded=true&url=${encodeURIComponent(pdfStreamUrl)}"
-              allowfullscreen
-            ></iframe>
+          <div id="container">
+            <div id="loading" class="notice-box">
+              <div style="font-size: 28px; margin-bottom: 8px;">📖</div>
+              <div style="font-weight: 700; font-size: 15px; margin-bottom: 4px;">Loading Textbook Page ${currentPage}…</div>
+              <div style="font-size: 12px; opacity: 0.75;">Rendering official Ethiopian Ministry of Education curriculum pages</div>
+            </div>
+            <div id="canvas-wrapper"></div>
           </div>
+          <script>
+            const pdfUrl = '${pdfStreamUrl}';
+            let pdfDoc = null;
+            let targetPage = ${currentPage};
+
+            pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+            function renderPage(num) {
+              if (!pdfDoc) return;
+              pdfDoc.getPage(num).then(function(page) {
+                const viewport = page.getViewport({ scale: ${zoomLevel} * 1.5 });
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+                canvas.height = viewport.height;
+                canvas.width = viewport.width;
+
+                const wrapper = document.getElementById('canvas-wrapper');
+                wrapper.innerHTML = '';
+                wrapper.appendChild(canvas);
+                document.getElementById('loading').style.display = 'none';
+
+                page.render({ canvasContext: ctx, viewport: viewport });
+              }).catch(function(e) {
+                showFallback();
+              });
+            }
+
+            function showFallback() {
+              document.getElementById('loading').innerHTML =
+                '<div style="font-size: 32px; margin-bottom: 8px;">📚</div>' +
+                '<div style="font-weight: 800; font-size: 16px; margin-bottom: 6px;">Authentic Ethiopian Curriculum Textbook</div>' +
+                '<div style="font-size: 13px; opacity: 0.85; line-height: 1.4; margin-bottom: 12px;">You can read all chapters, units, formulas, and diagrams right now using the Comfortable Mode!</div>' +
+                '<div class="notice-btn" onclick="window.ReactNativeWebView && window.ReactNativeWebView.postMessage(\\'SWITCH_COMFORTABLE\\')">Read in Comfortable Mode →</div>';
+              document.getElementById('loading').style.display = 'block';
+            }
+
+            pdfjsLib.getDocument(pdfUrl).promise.then(function(pdf) {
+              pdfDoc = pdf;
+              renderPage(targetPage);
+            }).catch(function(err) {
+              showFallback();
+            });
+
+            window.jumpToPage = function(p) {
+              targetPage = p;
+              renderPage(p);
+            };
+          </script>
         </body>
       </html>
     `;
-  }, [pdfStreamUrl, themeColors.bg]);
+  }, [pdfStreamUrl, themeColors.bg, themeColors.text, readingTheme, zoomLevel, currentPage]);
 
   if (loading) {
     return (
@@ -438,6 +523,11 @@ export default function TextbookReaderScreen() {
               javaScriptEnabled: true,
               domStorageEnabled: true,
               startInLoadingState: true,
+              onMessage: (event: any) => {
+                if (event?.nativeEvent?.data === 'SWITCH_COMFORTABLE') {
+                  setReadingMode('COMFORTABLE');
+                }
+              },
               renderLoading: () => (
                 <View
                   style={{
