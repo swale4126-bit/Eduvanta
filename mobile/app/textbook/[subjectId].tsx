@@ -10,9 +10,9 @@ import {
   Modal,
   ScrollView,
   TextInput,
+  Linking,
 } from 'react-native';
 import { useLocalSearchParams, router } from 'expo-router';
-import { WebView } from 'react-native-webview';
 import { useThemeStore } from '../../src/store/useThemeStore';
 import {
   textbookApi,
@@ -21,6 +21,14 @@ import {
   TextbookHighlight,
 } from '../../src/services/api/textbookApi';
 import { createTextbookReaderStyles } from './[subjectId].styles';
+
+let NativeWebView: any = null;
+try {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  NativeWebView = require('react-native-webview').WebView;
+} catch {
+  NativeWebView = null;
+}
 
 type ReadingTheme = 'original' | 'light' | 'sepia' | 'dark' | 'custom';
 type ReadingMode = 'ORIGINAL_PDF' | 'COMFORTABLE';
@@ -59,7 +67,7 @@ export default function TextbookReaderScreen() {
   const [bookmarks, setBookmarks] = useState<TextbookBookmark[]>([]);
   const [highlights, setHighlights] = useState<TextbookHighlight[]>([]);
 
-  const webViewRef = useRef<WebView>(null);
+  const webViewRef = useRef<any>(null);
 
   const themeColors = THEME_CONFIGS[readingTheme];
   const styles = useMemo(
@@ -385,29 +393,55 @@ export default function TextbookReaderScreen() {
       {/* Viewer Area: Dual Modes */}
       {readingMode === 'ORIGINAL_PDF' ? (
         <View style={styles.viewerArea}>
-          {React.createElement(WebView as any, {
-            ref: webViewRef,
-            source: { html: pdfViewerHtml },
-            style: styles.webView,
-            scalesPageToFit: true,
-            javaScriptEnabled: true,
-            domStorageEnabled: true,
-            startInLoadingState: true,
-            renderLoading: () => (
-              <View
-                style={{
-                  ...styles.viewerArea,
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                }}
-              >
-                <ActivityIndicator size="large" color={theme.colors.primary} />
-                <Text style={{ marginTop: 8, color: theme.colors.textSecondary, fontSize: 12 }}>
-                  Rendering authentic textbook pages…
-                </Text>
+          {NativeWebView ? (
+            React.createElement(NativeWebView, {
+              ref: webViewRef,
+              source: { html: pdfViewerHtml },
+              style: styles.webView,
+              scalesPageToFit: true,
+              javaScriptEnabled: true,
+              domStorageEnabled: true,
+              startInLoadingState: true,
+              renderLoading: () => (
+                <View
+                  style={{
+                    ...styles.viewerArea,
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                  }}
+                >
+                  <ActivityIndicator size="large" color={theme.colors.primary} />
+                  <Text style={{ marginTop: 8, color: theme.colors.textSecondary, fontSize: 12 }}>
+                    Rendering authentic textbook pages…
+                  </Text>
+                </View>
+              ),
+            })
+          ) : (
+            <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, backgroundColor: themeColors.bg }}>
+              <Text style={{ fontSize: 36, marginBottom: 12 }}>📖</Text>
+              <Text style={{ fontSize: 16, fontWeight: '700', color: themeColors.text, textAlign: 'center', marginBottom: 8 }}>
+                {textbook.title}
+              </Text>
+              <Text style={{ fontSize: 13, color: themeColors.text, opacity: 0.8, textAlign: 'center', marginBottom: 20 }}>
+                You can read all chapters using the Comfortable Mode below, or open the high-fidelity original PDF directly.
+              </Text>
+              <View style={{ flexDirection: 'row', gap: 12 }}>
+                <Pressable
+                  style={{ backgroundColor: theme.colors.primary, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 8 }}
+                  onPress={() => setReadingMode('COMFORTABLE')}
+                >
+                  <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 13 }}>Switch to Comfortable Mode</Text>
+                </Pressable>
+                <Pressable
+                  style={{ backgroundColor: theme.colors.surfaceSubtle, borderWidth: 1, borderColor: theme.colors.border, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 8 }}
+                  onPress={() => Linking.openURL(pdfStreamUrl)}
+                >
+                  <Text style={{ color: theme.colors.textPrimary, fontWeight: '700', fontSize: 13 }}>Open PDF Directly ↗</Text>
+                </Pressable>
               </View>
-            ),
-          })}
+            </View>
+          )}
         </View>
       ) : (
         /* Comfortable Reading Mode (Reflowable Units & Topics) */
