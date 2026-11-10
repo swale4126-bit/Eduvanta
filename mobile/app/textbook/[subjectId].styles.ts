@@ -323,6 +323,82 @@ export const createTextbookReaderStyles = (theme: Theme, readingThemeBg?: string
       fontSize: 13,
     },
 
+    // Page Jumper Modal
+    pageJumperCard: {
+      backgroundColor: theme.colors.surface,
+      borderRadius: theme.radius.xl,
+      padding: theme.spacing.lg,
+      marginHorizontal: theme.spacing.xl,
+      alignItems: 'center',
+    },
+    pageJumperTitle: {
+      fontSize: 16,
+      fontWeight: '800',
+      color: theme.colors.textPrimary,
+      marginBottom: 4,
+    },
+    pageJumperSubtitle: {
+      fontSize: 12,
+      color: theme.colors.textSecondary,
+      marginBottom: theme.spacing.md,
+    },
+    pageJumperInput: {
+      borderWidth: 1.5,
+      borderColor: theme.colors.primary,
+      borderRadius: theme.radius.md,
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: 10,
+      fontSize: 18,
+      fontWeight: '700',
+      color: theme.colors.textPrimary,
+      textAlign: 'center',
+      width: 140,
+      marginBottom: theme.spacing.md,
+    },
+    pageJumperActions: {
+      flexDirection: 'row',
+      gap: theme.spacing.sm,
+      width: '100%',
+    },
+    pageJumperBtnCancel: {
+      flex: 1,
+      paddingVertical: 10,
+      borderRadius: theme.radius.md,
+      backgroundColor: theme.colors.surfaceSubtle,
+      alignItems: 'center',
+    },
+    pageJumperBtnConfirm: {
+      flex: 1,
+      paddingVertical: 10,
+      borderRadius: theme.radius.md,
+      backgroundColor: theme.colors.primary,
+      alignItems: 'center',
+    },
+
+    // Search bar
+    searchBarContainer: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: theme.colors.surface,
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: 8,
+      borderBottomWidth: 1,
+      borderBottomColor: theme.colors.border,
+      gap: theme.spacing.sm,
+    },
+    searchInput: {
+      flex: 1,
+      backgroundColor: theme.colors.surfaceSubtle,
+      borderRadius: theme.radius.md,
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: 6,
+      fontSize: 13,
+      color: theme.colors.textPrimary,
+    },
+    searchCloseBtn: {
+      padding: 6,
+    },
+
     // Note input modal
     noteModalCard: {
       backgroundColor: theme.colors.surface,

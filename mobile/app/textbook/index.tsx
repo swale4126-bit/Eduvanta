@@ -256,17 +256,23 @@ export default function TextbooksLibraryScreen() {
             subjects.map((sub) => {
               const subjectIdOrCode = sub.id || sub.code;
               return (
-                <View
+                <Pressable
                   key={sub.code}
-                  style={{
-                    backgroundColor: theme.colors.surface,
-                    borderRadius: theme.radius.xl,
-                    padding: theme.spacing.lg,
-                    marginBottom: 14,
-                    borderWidth: 1,
-                    borderColor: theme.colors.border,
-                    ...(theme.shadows['sm'] as object),
-                  }}
+                  style={({ pressed }) => [
+                    {
+                      backgroundColor: theme.colors.surface,
+                      borderRadius: theme.radius.xl,
+                      padding: theme.spacing.lg,
+                      marginBottom: 14,
+                      borderWidth: 1.5,
+                      borderColor: theme.colors.border,
+                      opacity: pressed ? 0.92 : 1,
+                      ...(theme.shadows['sm'] as object),
+                    },
+                  ]}
+                  onPress={() => router.push(`/textbook/${subjectIdOrCode}` as any)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Read ${sub.name} Student Textbook`}
                 >
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 }}>
                     <View
@@ -299,74 +305,28 @@ export default function TextbooksLibraryScreen() {
                           marginTop: 2,
                         }}
                       >
-                        Ethiopian Grade {activeGrade} • {sub.chapters || 10} Units • Official MoE Framework
+                        Ethiopian Grade {activeGrade} • Official MoE Curriculum
                       </Text>
                     </View>
                   </View>
 
-                  {/* Action Buttons Row */}
-                  <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
-                    {/* Primary Button: Directly Open Real PDF (Like Image 3 & 4) */}
-                    <Pressable
-                      style={{
-                        flex: 1.2,
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: 6,
-                        backgroundColor: openingSubjectId === subjectIdOrCode ? '#059669' : theme.colors.primary,
-                        paddingVertical: 12,
-                        borderRadius: theme.radius.md,
-                      }}
-                      disabled={openingSubjectId === subjectIdOrCode}
-                      onPress={() => handleOpenPdfDirectly(subjectIdOrCode, sub.name)}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Open ${sub.name} Book PDF`}
-                    >
-                      {openingSubjectId === subjectIdOrCode ? (
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                          <ActivityIndicator size="small" color="#FFFFFF" />
-                          <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '800' }}>
-                            {downloadPercent > 0 ? `Loading ${downloadPercent}%` : 'Opening Book…'}
-                          </Text>
-                        </View>
-                      ) : (
-                        <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '800' }}>
-                          📖 Open Book (PDF) ↗
-                        </Text>
-                      )}
-                    </Pressable>
-
-                    {/* Secondary Button: View Table of Contents & In-App Reader */}
-                    <Pressable
-                      style={{
-                        flex: 1,
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: 4,
-                        backgroundColor: theme.colors.surfaceSubtle,
-                        borderWidth: 1,
-                        borderColor: theme.colors.border,
-                        paddingVertical: 12,
-                        borderRadius: theme.radius.md,
-                      }}
-                      onPress={() => router.push(`/textbook/${subjectIdOrCode}` as any)}
-                      accessibilityRole="button"
-                      accessibilityLabel={`View ${sub.name} Units`}
-                    >
-                      <Text
-                        style={{
-                          color: theme.colors.textPrimary,
-                          fontSize: 12,
-                          fontWeight: '700',
-                        }}
-                      >
-                        📑 View Units →
-                      </Text>
-                    </Pressable>
+                  {/* Primary Direct Open Action */}
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 6,
+                      backgroundColor: theme.colors.primary,
+                      paddingVertical: 12,
+                      borderRadius: theme.radius.md,
+                    }}
+                  >
+                    <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '800' }}>
+                      📖 Read Complete Textbook →
+                    </Text>
                   </View>
-                </View>
+                </Pressable>
               );
             })
           )}

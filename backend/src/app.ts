@@ -2,6 +2,7 @@ import express, { Application } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
+import path from 'path';
 import { env } from './config/env.js';
 import { apiRouter } from './routes/index.js';
 import { errorHandler } from './middleware/errorHandler.js';
@@ -10,7 +11,12 @@ export const createApp = (): Application => {
   const app = express();
 
   // Security HTTP headers
-  app.use(helmet());
+  app.use(
+    helmet({
+      crossOriginResourcePolicy: false,
+      contentSecurityPolicy: false,
+    })
+  );
 
   // CORS configuration
   app.use(
@@ -28,6 +34,10 @@ export const createApp = (): Application => {
   // Body parser
   app.use(express.json({ limit: '10mb' }));
   app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+
+  // Static Assets (Embedded PDF.js, etc.)
+  app.use('/api/v1/static', express.static(path.resolve(process.cwd(), 'public')));
+  app.use('/api/v1/static', express.static(path.resolve(process.cwd(), 'backend/public')));
 
   // Root welcome route
   app.get('/', (req, res) => {
