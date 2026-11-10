@@ -21,7 +21,8 @@ export class CurriculumController {
   async getSubjects(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const param = Array.isArray(req.params.gradeLevel) ? req.params.gradeLevel[0] : req.params.gradeLevel;
-      const gradeLevel = parseInt(String(param), 10);
+      const rawGrade = param || req.query.gradeLevel || '9';
+      const gradeLevel = parseInt(String(rawGrade), 10);
 
       if (isNaN(gradeLevel)) {
         res.status(400).json({

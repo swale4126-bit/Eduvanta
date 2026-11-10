@@ -7,11 +7,13 @@ import {
   ScrollView,
   Pressable,
   ActivityIndicator,
+  Linking,
 } from 'react-native';
 import { useLocalSearchParams, router } from 'expo-router';
 import { ScreenContainer } from '../../src/components/common/ScreenContainer';
 import { useThemeStore } from '../../src/store/useThemeStore';
 import { useSubjectDetailsQuery } from '../../src/features/curriculum/hooks/useCurriculum';
+import { textbookApi } from '../../src/services/api/textbookApi';
 import { createSubjectDetailsStyles } from './[subjectId].styles';
 
 export default function SubjectDetailsScreen() {
@@ -111,12 +113,9 @@ export default function SubjectDetailsScreen() {
               </View>
             </View>
 
-            {/* Complete Official Textbook Reader Button */}
-            <Pressable
+            {/* Official Ethiopian Textbook Section */}
+            <View
               style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
                 backgroundColor: theme.colors.surface,
                 borderWidth: 1.5,
                 borderColor: heroColor,
@@ -125,9 +124,8 @@ export default function SubjectDetailsScreen() {
                 marginBottom: theme.spacing.xl,
                 ...(theme.shadows['sm'] as object),
               }}
-              onPress={() => router.push(`/textbook/${subject.id}` as any)}
             >
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 }}>
                 <View
                   style={{
                     width: 44,
@@ -138,19 +136,67 @@ export default function SubjectDetailsScreen() {
                     justifyContent: 'center',
                   }}
                 >
-                  <Text style={{ fontSize: 22 }}>📖</Text>
+                  <Text style={{ fontSize: 24 }}>📖</Text>
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 15, fontWeight: '700', color: theme.colors.textPrimary }}>
-                    Read Complete Student Textbook
+                  <Text style={{ fontSize: 16, fontWeight: '800', color: theme.colors.textPrimary }}>
+                    {subject.name} Official Textbook
                   </Text>
                   <Text style={{ fontSize: 12, color: theme.colors.textSecondary, marginTop: 2 }}>
-                    Original MoE PDF & Comfortable mode • Bookmarks & Notes
+                    Ministry of Education Approved Curriculum • Full High-Res PDF
                   </Text>
                 </View>
               </View>
-              <Text style={{ fontSize: 16, fontWeight: '700', color: heroColor }}>Read →</Text>
-            </Pressable>
+
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                {/* Direct Native PDF Reader Button */}
+                <Pressable
+                  style={{
+                    flex: 1.2,
+                    backgroundColor: heroColor,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 6,
+                    paddingVertical: 12,
+                    borderRadius: theme.radius.md,
+                  }}
+                  onPress={() => {
+                    const pdfUrl = textbookApi.getPdfStreamUrl(subject.id || subject.code);
+                    Linking.openURL(pdfUrl);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Open Official Book in Native PDF Reader"
+                >
+                  <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13 }}>
+                    📖 Open Book (PDF) ↗
+                  </Text>
+                </Pressable>
+
+                {/* In-App Reader Button */}
+                <Pressable
+                  style={{
+                    flex: 1,
+                    backgroundColor: theme.colors.surfaceSubtle,
+                    borderWidth: 1,
+                    borderColor: theme.colors.border,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 4,
+                    paddingVertical: 12,
+                    borderRadius: theme.radius.md,
+                  }}
+                  onPress={() => router.push(`/textbook/${subject.id}` as any)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Read in In-App Reader"
+                >
+                  <Text style={{ color: theme.colors.textPrimary, fontWeight: '700', fontSize: 12 }}>
+                    📑 In-App Reader →
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
 
             {/* Chapters Section */}
             <Text style={styles.sectionTitle}>Curriculum Chapters</Text>

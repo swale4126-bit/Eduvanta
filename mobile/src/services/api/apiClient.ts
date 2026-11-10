@@ -8,20 +8,23 @@ import { getToken } from '../storage/tokenStorage';
  * Dynamically resolves the API base URL.
  * Automatically resolves the computer's LAN IP when running via Expo Go on a physical phone.
  */
-const resolveApiBaseUrl = (): string => {
-  const envUrl = process.env.EXPO_PUBLIC_API_URL;
-  if (envUrl && !envUrl.includes('localhost')) {
-    return envUrl;
-  }
-
-  // When loaded via Expo on a physical phone, hostUri provides the computer's LAN IP
+export const resolveApiBaseUrl = (): string => {
+  // 1. When running in Expo Go on a physical phone, hostUri provides the computer's exact active IP
   const hostUri = Constants.expoConfig?.hostUri;
   if (hostUri) {
     const devMachineIp = hostUri.split(':')[0];
-    return `http://${devMachineIp}:5000/api/v1`;
+    if (devMachineIp && devMachineIp !== 'localhost' && devMachineIp !== '127.0.0.1') {
+      return `http://${devMachineIp}:5000/api/v1`;
+    }
   }
 
-  return envUrl || 'http://localhost:5000/api/v1';
+  // 2. Use environment variable if provided
+  const envUrl = process.env.EXPO_PUBLIC_API_URL;
+  if (envUrl && !envUrl.includes('localhost') && !envUrl.includes('10.42.0.24')) {
+    return envUrl;
+  }
+
+  return 'http://192.168.137.104:5000/api/v1';
 };
 
 export const apiClient = axios.create({

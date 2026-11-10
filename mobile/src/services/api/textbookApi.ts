@@ -1,4 +1,4 @@
-import { apiClient } from './apiClient';
+import { apiClient, resolveApiBaseUrl } from './apiClient';
 
 export interface TableOfContentsTopic {
   id?: string;
@@ -138,13 +138,13 @@ export const textbookApi = {
   },
 
   getPdfStreamUrl(textbookId: string): string {
-    const base = apiClient.defaults.baseURL || 'http://10.42.0.24:5000/api/v1';
+    const base = apiClient.defaults.baseURL || resolveApiBaseUrl();
     const cleanId = textbookId.replace('tb-offline-', '');
     return `${base}/textbooks/${cleanId}/file.pdf`;
   },
 
   getExamPdfStreamUrl(examId: string, type: 'paper' | 'solution' = 'paper'): string {
-    const base = apiClient.defaults.baseURL || 'http://10.42.0.24:5000/api/v1';
+    const base = apiClient.defaults.baseURL || resolveApiBaseUrl();
     return `${base}/practice/exams/${examId}/file.pdf?type=${type}`;
   },
 

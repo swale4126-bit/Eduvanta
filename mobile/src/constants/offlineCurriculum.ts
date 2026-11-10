@@ -5628,9 +5628,20 @@ export function getOfflineSubjects(gradeLevel: number, stream?: string): Backend
 
 /** Get full details of a subject by UUID or subject code */
 export function getOfflineSubjectDetails(subjectIdOrCode: string): BackendSubjectDetails | null {
+  if (!subjectIdOrCode) return null;
   const normalized = subjectIdOrCode.toUpperCase().trim();
+  const cleanId = subjectIdOrCode.replace(/^tb-offline-/, '').trim().toUpperCase();
+
   const sub = OFFLINE_CURRICULUM.find(
-    (s) => s.id === subjectIdOrCode || s.code.toUpperCase() === normalized || s.code.toUpperCase().startsWith(normalized)
+    (s) =>
+      s.id === subjectIdOrCode ||
+      s.id.toUpperCase() === cleanId ||
+      s.code.toUpperCase() === normalized ||
+      cleanId.includes(s.code.toUpperCase()) ||
+      s.code.toUpperCase().includes(cleanId) ||
+      s.name.toUpperCase() === normalized ||
+      s.name.toUpperCase().includes(cleanId) ||
+      cleanId.includes(s.name.toUpperCase())
   );
 
   if (!sub) return null;

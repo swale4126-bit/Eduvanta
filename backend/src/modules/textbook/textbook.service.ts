@@ -100,25 +100,37 @@ export class TextbookService {
   }
 
   async getPdfPath(textbookIdOrSubjectId: string): Promise<string> {
-    const textbook = await prisma.textbook.findFirst({
+    const cleanId = textbookIdOrSubjectId.replace(/^tb-offline-/, '').trim();
+    let textbook = await prisma.textbook.findFirst({
       where: {
         OR: [
-          { id: textbookIdOrSubjectId },
-          { subjectId: textbookIdOrSubjectId }
+          { id: cleanId },
+          { subjectId: cleanId },
+          { subject: { code: { equals: cleanId, mode: 'insensitive' } } },
+          { subject: { name: { contains: cleanId, mode: 'insensitive' } } },
+          { title: { contains: cleanId, mode: 'insensitive' } },
         ]
       }
     });
 
     if (!textbook) {
-      throw new Error(`Textbook not found: ${textbookIdOrSubjectId}`);
+      throw new Error(`Textbook not found for identifier: ${textbookIdOrSubjectId}`);
     }
 
-    const fullPath = path.resolve(textbook.filePath);
-    if (!fs.existsSync(fullPath)) {
-      throw new Error(`Textbook PDF file not found at ${fullPath}`);
+    const possiblePaths = [
+      path.resolve(textbook.filePath),
+      path.resolve(process.cwd(), textbook.filePath),
+      path.resolve(process.cwd(), 'backend', textbook.filePath),
+      path.resolve('c:/Users/hp/Documents/Main_PROJECTS/Eduvanta/backend', textbook.filePath),
+    ];
+
+    for (const p of possiblePaths) {
+      if (fs.existsSync(p)) {
+        return p;
+      }
     }
 
-    return fullPath;
+    throw new Error(`Textbook PDF file not found at ${textbook.filePath}`);
   }
 
   async saveProgress(userId: string, textbookId: string, data: {
