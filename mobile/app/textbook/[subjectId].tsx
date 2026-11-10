@@ -20,6 +20,7 @@ import {
   TextbookBookmark,
   TextbookHighlight,
 } from '../../src/services/api/textbookApi';
+import { pdfViewerService } from '../../src/services/pdf/pdfViewerService';
 import { createTextbookReaderStyles } from './[subjectId].styles';
 
 let NativeWebView: any = null;
@@ -66,6 +67,8 @@ export default function TextbookReaderScreen() {
   const [newNoteText, setNewNoteText] = useState('');
   const [bookmarks, setBookmarks] = useState<TextbookBookmark[]>([]);
   const [highlights, setHighlights] = useState<TextbookHighlight[]>([]);
+  const [isOpeningNative, setIsOpeningNative] = useState(false);
+  const [downloadPercent, setDownloadPercent] = useState(0);
 
   const webViewRef = useRef<any>(null);
 
@@ -415,36 +418,59 @@ export default function TextbookReaderScreen() {
         </View>
       </View>
 
-      {/* Direct Open in Native PDF Reader Banner */}
+      {/* Direct Open in Native Android PDF Reader Banner */}
       <Pressable
         style={{
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'space-between',
-          backgroundColor: '#1E293B',
-          paddingHorizontal: 14,
-          paddingVertical: 10,
+          backgroundColor: isOpeningNative ? '#065F46' : '#1E293B',
+          paddingHorizontal: 16,
+          paddingVertical: 12,
           marginHorizontal: 12,
           marginTop: 8,
-          marginBottom: 4,
-          borderRadius: 10,
+          marginBottom: 6,
+          borderRadius: 12,
         }}
-        onPress={() => Linking.openURL(pdfStreamUrl)}
+        disabled={isOpeningNative}
+        onPress={async () => {
+          if (!textbook) return;
+          setIsOpeningNative(true);
+          setDownloadPercent(0);
+          try {
+            await pdfViewerService.openTextbook(
+              textbook.id,
+              textbook.title,
+              (progress) => setDownloadPercent(progress.percent)
+            );
+          } finally {
+            setIsOpeningNative(false);
+            setDownloadPercent(0);
+          }
+        }}
         accessibilityRole="button"
         accessibilityLabel="Open Original Book in Native PDF Reader"
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
-          <Text style={{ fontSize: 20 }}>📖</Text>
+          <Text style={{ fontSize: 24 }}>📖</Text>
           <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 13, fontWeight: '800', color: '#FFFFFF' }}>
-              Open Official Book (Original PDF) ↗
+            <Text style={{ fontSize: 14, fontWeight: '800', color: '#FFFFFF' }}>
+              {isOpeningNative
+                ? downloadPercent > 0
+                  ? `Downloading Textbook (${downloadPercent}%)…`
+                  : 'Opening in PDF Reader…'
+                : 'Open Official Book (Original PDF) ↗'}
             </Text>
             <Text style={{ fontSize: 11, color: '#94A3B8', marginTop: 1 }}>
-              Full {textbook.totalPages || 342}-page print edition in native PDF reader
+              Full-color Ministry of Education print edition in your PDF viewer app
             </Text>
           </View>
         </View>
-        <Text style={{ color: '#38BDF8', fontWeight: '800', fontSize: 13 }}>Open ↗</Text>
+        {isOpeningNative ? (
+          <ActivityIndicator size="small" color="#38BDF8" />
+        ) : (
+          <Text style={{ color: '#38BDF8', fontWeight: '800', fontSize: 14 }}>Open ↗</Text>
+        )}
       </Pressable>
 
       {/* Mode & Page Controls Bar */}
@@ -654,11 +680,12 @@ export default function TextbookReaderScreen() {
                   <Pressable
                     style={styles.comfortablePagePill}
                     onPress={() => {
-                      setReadingMode('ORIGINAL_PDF');
-                      handlePageChange(unit.startPage);
+                      if (textbook) {
+                        pdfViewerService.openTextbook(textbook.id, `${textbook.title} - Unit ${unit.unitNumber}`);
+                      }
                     }}
                   >
-                    <Text style={styles.comfortablePageText}>Original p. {unit.startPage} →</Text>
+                    <Text style={styles.comfortablePageText}>📖 MoE Book p. {unit.startPage} ↗</Text>
                   </Pressable>
                 </View>
 
@@ -715,8 +742,9 @@ export default function TextbookReaderScreen() {
                               backgroundColor: `${theme.colors.primary}20`,
                             }}
                             onPress={() => {
-                              setReadingMode('ORIGINAL_PDF');
-                              handlePageChange(t.page);
+                              if (textbook) {
+                                pdfViewerService.openTextbook(textbook.id, `${textbook.title} - ${t.title}`);
+                              }
                             }}
                           >
                             <Text
@@ -726,7 +754,7 @@ export default function TextbookReaderScreen() {
                                 fontWeight: '700',
                               }}
                             >
-                              p. {t.page}
+                              📖 p. {t.page} ↗
                             </Text>
                           </Pressable>
                         </View>

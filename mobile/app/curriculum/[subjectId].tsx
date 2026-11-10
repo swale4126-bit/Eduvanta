@@ -14,6 +14,7 @@ import { ScreenContainer } from '../../src/components/common/ScreenContainer';
 import { useThemeStore } from '../../src/store/useThemeStore';
 import { useSubjectDetailsQuery } from '../../src/features/curriculum/hooks/useCurriculum';
 import { textbookApi } from '../../src/services/api/textbookApi';
+import { pdfViewerService } from '../../src/services/pdf/pdfViewerService';
 import { createSubjectDetailsStyles } from './[subjectId].styles';
 
 export default function SubjectDetailsScreen() {
@@ -162,8 +163,7 @@ export default function SubjectDetailsScreen() {
                     borderRadius: theme.radius.md,
                   }}
                   onPress={() => {
-                    const pdfUrl = textbookApi.getPdfStreamUrl(subject.id || subject.code);
-                    Linking.openURL(pdfUrl);
+                    pdfViewerService.openTextbook(subject.id || subject.code, `${subject.name} Textbook`);
                   }}
                   accessibilityRole="button"
                   accessibilityLabel="Open Official Book in Native PDF Reader"

@@ -256,7 +256,7 @@ export default function LearnScreen() {
                     key={subject.code}
                     subject={subject}
                     size="large"
-                    onPress={() => router.push(`/curriculum/${subject.id || subject.code}` as any)}
+                    onPress={() => router.push(`/textbook/${subject.id || subject.code}` as any)}
                     style={{ flex: 1 }}
                   />
                 ))}

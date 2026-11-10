@@ -17,6 +17,7 @@ import { useThemeStore } from '../../src/store/useThemeStore';
 import { useAppStore, StreamType } from '../../src/store/useAppStore';
 import { useSubjectsQuery } from '../../src/features/curriculum/hooks/useCurriculum';
 import { textbookApi } from '../../src/services/api/textbookApi';
+import { pdfViewerService } from '../../src/services/pdf/pdfViewerService';
 
 const GRADES = [9, 10, 11, 12];
 
@@ -29,6 +30,8 @@ export default function TextbooksLibraryScreen() {
   const [activeStream, setActiveStream] = useState<StreamType>(
     isPreparatory ? selectedStream || 'NATURAL_SCIENCE' : 'GENERAL'
   );
+  const [openingSubjectId, setOpeningSubjectId] = useState<string | null>(null);
+  const [downloadPercent, setDownloadPercent] = useState<number>(0);
 
   const { data: subjects = [], isLoading } = useSubjectsQuery(activeGrade, activeStream);
 
@@ -47,24 +50,21 @@ export default function TextbooksLibraryScreen() {
   };
 
   const handleOpenPdfDirectly = async (subjectIdOrCode: string, subjectName: string) => {
-    const pdfUrl = textbookApi.getPdfStreamUrl(subjectIdOrCode);
+    setOpeningSubjectId(subjectIdOrCode);
+    setDownloadPercent(0);
     try {
-      const supported = await Linking.canOpenURL(pdfUrl);
-      if (supported) {
-        await Linking.openURL(pdfUrl);
-      } else {
-        // Fall back to opening directly
-        await Linking.openURL(pdfUrl);
-      }
-    } catch {
-      Alert.alert(
-        `Open ${subjectName} Textbook`,
-        `Opening the complete high-resolution Ministry of Education textbook PDF. You can also view chapters inside the app.`,
-        [
-          { text: 'View In-App Units', onPress: () => router.push(`/textbook/${subjectIdOrCode}` as any) },
-          { text: 'Try Open PDF Again', onPress: () => Linking.openURL(pdfUrl) },
-        ]
+      await pdfViewerService.openTextbook(
+        subjectIdOrCode,
+        `${subjectName} Student Textbook`,
+        (progress) => {
+          setDownloadPercent(progress.percent);
+        }
       );
+    } catch {
+      router.push(`/textbook/${subjectIdOrCode}` as any);
+    } finally {
+      setOpeningSubjectId(null);
+      setDownloadPercent(0);
     }
   };
 
@@ -314,17 +314,27 @@ export default function TextbooksLibraryScreen() {
                         alignItems: 'center',
                         justifyContent: 'center',
                         gap: 6,
-                        backgroundColor: theme.colors.primary,
+                        backgroundColor: openingSubjectId === subjectIdOrCode ? '#059669' : theme.colors.primary,
                         paddingVertical: 12,
                         borderRadius: theme.radius.md,
                       }}
+                      disabled={openingSubjectId === subjectIdOrCode}
                       onPress={() => handleOpenPdfDirectly(subjectIdOrCode, sub.name)}
                       accessibilityRole="button"
                       accessibilityLabel={`Open ${sub.name} Book PDF`}
                     >
-                      <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '800' }}>
-                        📖 Open Book (PDF) ↗
-                      </Text>
+                      {openingSubjectId === subjectIdOrCode ? (
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                          <ActivityIndicator size="small" color="#FFFFFF" />
+                          <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '800' }}>
+                            {downloadPercent > 0 ? `Loading ${downloadPercent}%` : 'Opening Book…'}
+                          </Text>
+                        </View>
+                      ) : (
+                        <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '800' }}>
+                          📖 Open Book (PDF) ↗
+                        </Text>
+                      )}
                     </Pressable>
 
                     {/* Secondary Button: View Table of Contents & In-App Reader */}

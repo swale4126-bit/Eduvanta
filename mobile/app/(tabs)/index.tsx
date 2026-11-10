@@ -259,7 +259,7 @@ export default function HomeScreen() {
                 <SubjectCard
                   subject={item}
                   size="large"
-                  onPress={() => router.push(`/curriculum/${item.id || item.code}` as any)}
+                  onPress={() => router.push(`/textbook/${item.id || item.code}` as any)}
                 />
               </View>
             ))}

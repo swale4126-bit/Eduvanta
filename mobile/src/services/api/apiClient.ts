@@ -12,6 +12,12 @@ export const resolveApiBaseUrl = (): string => {
   // 1. When running in Expo Go on a physical phone, hostUri provides the computer's exact active IP
   const hostUri = Constants.expoConfig?.hostUri;
   if (hostUri) {
+    // If running via Expo Tunnel (*.on.expo.app or *.exp.direct)
+    if (hostUri.includes('.expo.app') || hostUri.includes('.exp.direct')) {
+      const cleanHost = hostUri.replace(/:\d+$/, '');
+      return `https://${cleanHost}/api/v1`;
+    }
+
     const devMachineIp = hostUri.split(':')[0];
     if (devMachineIp && devMachineIp !== 'localhost' && devMachineIp !== '127.0.0.1') {
       return `http://${devMachineIp}:5000/api/v1`;
