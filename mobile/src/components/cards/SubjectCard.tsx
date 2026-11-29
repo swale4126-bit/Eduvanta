@@ -1,15 +1,16 @@
-// SubjectCard — Reusable curriculum subject card
+// SubjectCard — Reusable curriculum subject card with authentic textbook cover
 
 import React from 'react';
-import { View, Text, Pressable, ViewStyle } from 'react-native';
+import { View, Text, Pressable, ViewStyle, Image } from 'react-native';
 import { useThemeStore } from '../../store/useThemeStore';
 import { createSubjectCardStyles, SubjectCardSize } from './SubjectCard.styles';
 import type { SubjectMeta } from '../../constants/curriculum';
+import { getBookCover } from '../../constants/bookCovers';
 
 interface SubjectCardProps {
-  subject: SubjectMeta;
+  subject: SubjectMeta & { gradeLevel?: number; grade?: { level?: number } };
   size?: SubjectCardSize;
-  progress?: number; // 0 - 100
+  progress?: number;
   onPress: () => void;
   style?: ViewStyle;
 }
@@ -17,7 +18,6 @@ interface SubjectCardProps {
 export const SubjectCard: React.FC<SubjectCardProps> = ({
   subject,
   size = 'compact',
-  progress = 0,
   onPress,
   style,
 }) => {
@@ -31,6 +31,9 @@ export const SubjectCard: React.FC<SubjectCardProps> = ({
     theme.colors.subjects[subject.themeKey as keyof typeof theme.colors.subjects] ??
     theme.colors.primary;
 
+  const grade = subject.gradeLevel || subject.grade?.level;
+  const coverSource = getBookCover(subject.code, grade);
+
   return (
     <Pressable
       style={({ pressed }) => [
@@ -40,36 +43,29 @@ export const SubjectCard: React.FC<SubjectCardProps> = ({
       ]}
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${subject.name} subject`}
+      accessibilityLabel={`${subject.name} textbook`}
     >
-      {/* Accent top stripe */}
-      <View style={[styles.accentStripe, { backgroundColor: accentColor }]} />
-
-      {/* Icon */}
-      <View style={[styles.iconContainer, { backgroundColor: `${accentColor}20` }]}>
-        <Text style={styles.iconEmoji}>{subject.icon}</Text>
-      </View>
-
-      {/* Name */}
-      <Text style={styles.subjectName} numberOfLines={2}>
-        {subject.name}
-      </Text>
-      <Text style={styles.chaptersLabel}>{subject.chapters} chapters</Text>
-
-      {/* Progress bar */}
-      {progress > 0 && (
-        <>
-          <View style={styles.progressBarTrack}>
-            <View
-              style={[
-                styles.progressBarFill,
-                { width: `${progress}%`, backgroundColor: accentColor },
-              ]}
-            />
-          </View>
-          <Text style={styles.progressLabel}>{progress}% complete</Text>
-        </>
+      {/* Book Cover (Official MoE Textbook) or Centered Subject Icon */}
+      {coverSource ? (
+        <View style={styles.coverWrapper}>
+          <Image
+            source={coverSource}
+            style={styles.coverImage}
+            resizeMode="cover"
+          />
+        </View>
+      ) : (
+        <View style={[styles.iconContainer, { backgroundColor: `${accentColor}1A` }]}>
+          <Text style={styles.iconEmoji}>{subject.icon}</Text>
+        </View>
       )}
+
+      {/* Subject Name Only (Clean, Digital Library Style) */}
+      <View style={styles.infoContainer}>
+        <Text style={styles.subjectName} numberOfLines={2}>
+          {subject.name}
+        </Text>
+      </View>
     </Pressable>
   );
 };

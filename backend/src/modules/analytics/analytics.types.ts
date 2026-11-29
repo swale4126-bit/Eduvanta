@@ -48,18 +48,52 @@ export interface SubjectReadiness {
   readinessBand: 'HIGH' | 'MEDIUM' | 'LOW';
 }
 
+export interface ExamYearPerformanceItem {
+  year: number;
+  questionsAttempted: number;
+  correctCount: number;
+  accuracyPercentage: number;
+}
+
+export interface RepeatedMistakeItem {
+  questionId: string;
+  prompt: string;
+  subjectId: string;
+  subjectName: string;
+  topicId: string;
+  topicTitle: string;
+  gradeLevel: number;
+  wrongCount: number;
+  lastAttemptedAt: string;
+}
+
+export interface PerformanceTrendPoint {
+  label: string;
+  date: string;
+  mode: 'PRACTICE' | 'STUDY' | 'EXAM';
+  accuracyPercentage: number;
+  score: number;
+  maxScore: number;
+}
+
 export interface NationalEntranceReadiness {
   readinessScore: number; // 0 - 100
   readinessLevel: string; // e.g. "Strong Placement Projection"
   readinessDescription: string;
   totalQuestionsPracticed: number;
+  correctCount: number;
+  incorrectCount: number;
   overallAccuracy: number;
   mockExamAverage: number;
   studyTimeMinutes: number;
+  savedQuestionsCount: number;
   curriculumCoveragePct: number;
   confirmedWeaknessesCount: number;
   prerequisiteGapsCount: number;
   subjectReadiness: SubjectReadiness[];
+  examYearPerformance: ExamYearPerformanceItem[];
+  repeatedMistakes: RepeatedMistakeItem[];
+  improvementTrend: PerformanceTrendPoint[];
 }
 
 export interface RemediationRecommendation {

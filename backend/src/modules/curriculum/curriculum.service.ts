@@ -1,5 +1,7 @@
 // Curriculum Service — Database queries via Prisma Client
 
+import fs from 'fs';
+import path from 'path';
 import { prisma } from '../../config/prisma.js';
 import { StreamType } from '@prisma/client';
 
@@ -265,6 +267,79 @@ export class CurriculumService {
         },
       },
     });
+  }
+
+  /**
+   * Retrieve textbook-driven practical activities across Grades 9-12
+   */
+  async getPracticalActivities(params?: {
+    gradeLevel?: number;
+    chapterNumber?: number;
+    subject?: string;
+    format?: string;
+    search?: string;
+    limit?: number;
+    offset?: number;
+  }) {
+    const jsonPath = path.resolve(process.cwd(), 'content_sources/practical_activities_inventory.json');
+    if (!fs.existsSync(jsonPath)) {
+      return { total: 0, items: [] };
+    }
+
+    try {
+      const raw = fs.readFileSync(jsonPath, 'utf-8');
+      let activities: any[] = JSON.parse(raw);
+
+      if (params?.gradeLevel) {
+        activities = activities.filter((a) => Number(a.gradeLevel) === Number(params.gradeLevel));
+      }
+      if (params?.chapterNumber !== undefined && !isNaN(params.chapterNumber)) {
+        activities = activities.filter((a) => Number(a.chapterNumber) === Number(params.chapterNumber));
+      }
+      if (params?.subject) {
+        activities = activities.filter((a) => a.subject.toLowerCase() === params.subject?.toLowerCase());
+      }
+      if (params?.format) {
+        activities = activities.filter((a) => a.learningFormat === params.format);
+      }
+      if (params?.search) {
+        const q = params.search.toLowerCase();
+        activities = activities.filter(
+          (a) =>
+            a.title.toLowerCase().includes(q) ||
+            a.activityCode.toLowerCase().includes(q) ||
+            a.objective.toLowerCase().includes(q)
+        );
+      }
+
+      const total = activities.length;
+      const offset = params?.offset || 0;
+      const limit = params?.limit !== undefined ? params.limit : 50;
+      const paginated = limit > 0 ? activities.slice(offset, offset + limit) : activities.slice(offset);
+
+      return {
+        total,
+        offset,
+        limit,
+        items: paginated,
+      };
+    } catch (err) {
+      console.error('Error loading practical activities inventory:', err);
+      return { total: 0, items: [] };
+    }
+  }
+
+  async getPracticalActivityById(id: string) {
+    const jsonPath = path.resolve(process.cwd(), 'content_sources/practical_activities_inventory.json');
+    if (!fs.existsSync(jsonPath)) return null;
+
+    try {
+      const raw = fs.readFileSync(jsonPath, 'utf-8');
+      const activities: any[] = JSON.parse(raw);
+      return activities.find((a) => a.id === id) || null;
+    } catch {
+      return null;
+    }
   }
 
   /**

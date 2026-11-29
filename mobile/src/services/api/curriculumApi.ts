@@ -1,6 +1,7 @@
 // Curriculum API Calls
 
 import { apiClient } from './apiClient';
+import offlinePracticalActivities from '../../data/practicalActivitiesInventory.json';
 
 export interface BackendGrade {
   id: string;
@@ -185,7 +186,15 @@ export interface ProgressionGraphResponse {
 export interface VirtualLabItem {
   id: string;
   title: string;
-  templateType: 'PENDULUM' | 'CIRCUIT' | 'TITRATION' | 'ENZYME_KINETICS' | 'MARKET_EQUILIBRIUM';
+  templateType:
+    | 'PENDULUM'
+    | 'CIRCUIT'
+    | 'TITRATION'
+    | 'ENZYME_KINETICS'
+    | 'MARKET_EQUILIBRIUM'
+    | 'REACTION_MASS'
+    | 'MICROSCOPE_CELL'
+    | 'VERNIER_CALIPER';
   description: string;
   learningObjectives: string | null;
   parametersConfig: any;
@@ -201,6 +210,37 @@ export interface VirtualLabItem {
     id: string;
     title: string;
   } | null;
+}
+
+export interface PracticalActivityItem {
+  id: string;
+  activityCode: string;
+  gradeLevel: number;
+  subject: string;
+  stream: string;
+  chapterNumber?: number;
+  chapterTitle?: string;
+  textbookName: string;
+  pageNumber: number;
+  title: string;
+  learningFormat:
+    | 'VIRTUAL_WORKBENCH'
+    | 'INTERACTIVE_SIMULATION'
+    | 'SCIENTIFIC_ANIMATION'
+    | 'INTERACTIVE_DIAGRAM'
+    | 'INTERACTIVE_MEASUREMENT'
+    | 'GUIDED_INVESTIGATION'
+    | 'CLASSROOM_DEMONSTRATION'
+    | 'DATA_OBSERVATION'
+    | 'FIELDWORK';
+  objective: string;
+  materialsRequired: string[];
+  safetyPrecautions: string[];
+  procedureSummary: string;
+  expectedObservations: string;
+  scientificExplanation: string;
+  workbenchLabId?: string;
+  isVerified: boolean;
 }
 
 export const curriculumApi = {
@@ -499,6 +539,47 @@ export const curriculumApi = {
           subject: { id: 'sub-econ-9', name: 'Economics', code: 'ECON', colorHex: '#EAB308', grade: { level: 9, name: 'Grade 9' } },
           topic: { id: 'top-equilibrium', title: 'Market Equilibrium: Supply & Demand' },
         },
+        {
+          id: 'lab-reaction-mass',
+          title: 'Conservation of Mass & Precipitation Reaction Lab (Exp 3.1)',
+          templateType: 'REACTION_MASS',
+          description: 'Verify Lavoisier’s Law of Conservation of Mass by mixing silver nitrate and hydrochloric acid inside a stoppered flask on a digital precision balance.',
+          learningObjectives: 'Confirm that mass is conserved in a closed chemical reaction and observe precipitation of white silver chloride (AgCl).',
+          parametersConfig: {
+            hclVolumeMl: { default: 20, min: 10, max: 50, step: 5, unit: 'mL' },
+            agNo3VolumeMl: { default: 10, min: 5, max: 25, step: 5, unit: 'mL' },
+          },
+          isVerified: true,
+          subject: { id: 'sub-chem-9', name: 'Chemistry', code: 'CHEM', colorHex: '#EC4899', grade: { level: 9, name: 'Grade 9' } },
+          topic: { id: 'top-conservation-mass', title: 'Structure of the Atom & Chemical Reactions' },
+        },
+        {
+          id: 'lab-microscope',
+          title: 'Compound Light Microscope & Cell Biology Studio',
+          templateType: 'MICROSCOPE_CELL',
+          description: 'Operate a high-resolution compound light microscope: adjust coarse and fine focus knobs, switch magnification from 40x to 400x, and explore plant and animal cell structures.',
+          learningObjectives: 'Distinguish plant cell walls and vacuoles from animal cell membranes, discover cell organelles, and understand histological staining.',
+          parametersConfig: {
+            objectiveMag: { default: 10, options: [4, 10, 40] },
+            stain: { default: 'IODINE', options: ['NONE', 'IODINE', 'METHYLENE_BLUE'] },
+          },
+          isVerified: true,
+          subject: { id: 'sub-bio-9', name: 'Biology', code: 'BIO', colorHex: '#10B981', grade: { level: 9, name: 'Grade 9' } },
+          topic: { id: 'top-cell-microscopy', title: 'Cells & Microscopy' },
+        },
+        {
+          id: 'lab-vernier',
+          title: 'Vernier Caliper & Precision Measurement Workbench',
+          templateType: 'VERNIER_CALIPER',
+          description: 'Measure cylinder diameter, ball bearing radius, and beaker depth with 0.1 mm precision using main and sliding vernier scales.',
+          learningObjectives: 'Eliminate parallax error, master vernier coincidence reading, and record precision dimensions.',
+          parametersConfig: {
+            leastCount: 0.1,
+          },
+          isVerified: true,
+          subject: { id: 'sub-phy-9', name: 'Physics', code: 'PHY', colorHex: '#6366F1', grade: { level: 9, name: 'Grade 9' } },
+          topic: { id: 'top-measurement-caliper', title: 'Physical Quantities & Measurement' },
+        },
       ];
     }
   },
@@ -513,5 +594,80 @@ export const curriculumApi = {
       if (match) return match;
       return all[0];
     }
+  },
+
+  /**
+   * Retrieve textbook-driven practical activities inventory across Grades 9-12
+   * Seamlessly falls back to local offline authentic Ethiopian inventory if network/server is unreachable.
+   */
+  getPracticalActivities: async (params?: {
+    gradeLevel?: number;
+    chapterNumber?: number;
+    subject?: string;
+    format?: string;
+    search?: string;
+    limit?: number;
+    offset?: number;
+  }): Promise<{ total: number; offset: number; limit: number; items: PracticalActivityItem[] }> => {
+    try {
+      const res = await apiClient.get<{
+        success: boolean;
+        data: { total: number; offset: number; limit: number; items: PracticalActivityItem[] };
+      }>('/curriculum/practical-activities', { params });
+      if (res.data?.data?.items && res.data.data.items.length > 0) {
+        return res.data.data;
+      }
+    } catch {
+      // Offline fallback when network is unreachable, phone is on cellular, or hotspot is disabled
+    }
+
+    // Local offline filtering from authentic Ethiopian MoE inventory (1,224 activities)
+    let items = (offlinePracticalActivities as any[]) || [];
+    if (params?.gradeLevel) {
+      items = items.filter((a) => Number(a.gradeLevel) === Number(params.gradeLevel));
+    }
+    if (params?.chapterNumber !== undefined && !isNaN(params.chapterNumber)) {
+      items = items.filter((a) => Number(a.chapterNumber) === Number(params.chapterNumber));
+    }
+    if (params?.subject) {
+      items = items.filter((a) => a.subject.toLowerCase() === params.subject?.toLowerCase());
+    }
+    if (params?.format && params.format !== 'ALL') {
+      items = items.filter((a) => a.learningFormat === params.format);
+    }
+    if (params?.search) {
+      const q = params.search.toLowerCase();
+      items = items.filter(
+        (a) =>
+          a.title.toLowerCase().includes(q) ||
+          a.activityCode.toLowerCase().includes(q) ||
+          a.objective.toLowerCase().includes(q)
+      );
+    }
+
+    const total = items.length;
+    const offset = params?.offset || 0;
+    const limit = params?.limit !== undefined ? params.limit : 100;
+    const paginated = limit > 0 ? items.slice(offset, offset + limit) : items.slice(offset);
+
+    return {
+      total,
+      offset,
+      limit,
+      items: paginated as PracticalActivityItem[],
+    };
+  },
+
+  getPracticalActivityById: async (id: string): Promise<PracticalActivityItem | null> => {
+    try {
+      const res = await apiClient.get<{ success: boolean; data: PracticalActivityItem }>(
+        `/curriculum/practical-activities/${id}`
+      );
+      if (res.data?.data) return res.data.data;
+    } catch {
+      // Offline fallback
+    }
+    const found = (offlinePracticalActivities as any[]).find((a) => a.id === id);
+    return (found as PracticalActivityItem) || null;
   },
 };

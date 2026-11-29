@@ -192,6 +192,59 @@ export class CurriculumController {
     }
   }
 
+  async getPracticalActivities(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const gradeLevel = req.query.gradeLevel ? parseInt(String(req.query.gradeLevel), 10) : undefined;
+      const chapterNumber = req.query.chapterNumber ? parseInt(String(req.query.chapterNumber), 10) : undefined;
+      const subject = typeof req.query.subject === 'string' ? req.query.subject : undefined;
+      const format = typeof req.query.format === 'string' ? req.query.format : undefined;
+      const search = typeof req.query.search === 'string' ? req.query.search : undefined;
+      const limit = req.query.limit ? parseInt(String(req.query.limit), 10) : 50;
+      const offset = req.query.offset ? parseInt(String(req.query.offset), 10) : 0;
+
+      const result = await curriculumService.getPracticalActivities({
+        gradeLevel,
+        chapterNumber,
+        subject,
+        format,
+        search,
+        limit,
+        offset,
+      });
+
+      res.status(200).json({
+        success: true,
+        message: 'Practical activities inventory retrieved successfully',
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getPracticalActivity(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+      const activity = await curriculumService.getPracticalActivityById(String(id));
+
+      if (!activity) {
+        res.status(404).json({
+          success: false,
+          message: `Practical activity ${id} not found.`,
+        });
+        return;
+      }
+
+      res.status(200).json({
+        success: true,
+        message: 'Practical activity retrieved successfully',
+        data: activity,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
   async getTopicPrerequisites(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const topicId = Array.isArray(req.params.topicId) ? req.params.topicId[0] : req.params.topicId;

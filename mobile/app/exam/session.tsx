@@ -17,6 +17,8 @@ import { practiceApi } from '../../src/services/api/practiceApi';
 import { useExamStore } from '../../src/store/useExamStore';
 import { useAiTutorStore } from '../../src/store/useAiTutorStore';
 import { LessonContentRenderer } from '../../src/components/content/LessonContentRenderer';
+import { DiagramAssetStrip } from '../../src/components/content/DiagramAssetStrip';
+import { formatMathText } from '../../src/utils/mathFormat';
 import { createSessionStyles } from './session.styles';
 
 export default function ExamSessionScreen() {
@@ -158,7 +160,8 @@ export default function ExamSessionScreen() {
       const payloadAnswers = activeExam.questions.map((q) => ({
         questionId: q.id,
         selectedOptionId: answers[q.id],
-        timeSpentSec: 30, // average estimated
+        timeSpentSec: Math.max(10, Math.round(totalTimeSpentSec / Math.max(1, activeExam.questions.length))),
+        isFlagged: flaggedQuestionIds.includes(q.id),
       }));
 
       const scorecard = await practiceApi.submitExam(activeExam.examId, {
@@ -249,9 +252,34 @@ export default function ExamSessionScreen() {
           <Text style={styles.topicTag}>Topic: {currentQuestion.topicTitle}</Text>
         )}
 
-        {/* Question Prompt with rich LaTeX Markdown rendering */}
+        {/* Optional Passage / Section Context & Rich Question Stem + Diagrams */}
+        {currentQuestion.sectionTitle ? (
+          <View style={{ marginBottom: 8, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, backgroundColor: `${theme.colors.primary}12` }}>
+            <Text style={{ fontSize: 12, fontWeight: '700', color: theme.colors.primary }}>
+              {currentQuestion.sectionTitle}
+            </Text>
+          </View>
+        ) : null}
+
+        {currentQuestion.passageText ? (
+          <View style={{ marginBottom: 10, padding: 12, borderRadius: 10, backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border }}>
+            <Text style={{ fontSize: 11, fontWeight: '800', color: theme.colors.primary, marginBottom: 4 }}>
+              READING PASSAGE
+            </Text>
+            <Text style={{ fontSize: 13, lineHeight: 20, color: theme.colors.textPrimary }}>
+              {formatMathText(currentQuestion.passageText)}
+            </Text>
+          </View>
+        ) : null}
+
         <View style={styles.questionCard}>
-          <LessonContentRenderer content={currentQuestion.prompt} theme={theme} />
+          <LessonContentRenderer content={formatMathText(currentQuestion.prompt)} theme={theme} />
+          <DiagramAssetStrip
+            assets={currentQuestion.diagramAssetsJson}
+            fallbackImageUrl={currentQuestion.imageUrl}
+            roleFilter="question"
+            theme={theme}
+          />
         </View>
 
         {/* Multiple Choice Options (A, B, C, D) */}

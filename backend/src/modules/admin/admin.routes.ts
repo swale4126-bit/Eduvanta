@@ -29,4 +29,10 @@ router.post('/questions/batch-approve', (req, res, next) => adminController.batc
 // POST /api/v1/admin/questions/batch-reject — Batch reject substandard AI-generated questions
 router.post('/questions/batch-reject', (req, res, next) => adminController.batchRejectQuestions(req, res, next));
 
+// GET /api/v1/admin/exams/status — Extraction & verification ledger for all Past National Exams
+router.get('/exams/status', (req, res, next) => adminController.getExamExtractionStatus(req, res, next));
+
+// POST /api/v1/admin/exams/:examId/extract — Run hybrid QP + Answer Key extraction on an exam
+router.post('/exams/:examId/extract', (req, res, next) => adminController.extractExam(req, res, next));
+
 export const adminRoutes = router;

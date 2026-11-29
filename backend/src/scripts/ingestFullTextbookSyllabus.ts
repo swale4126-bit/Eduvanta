@@ -1143,7 +1143,7 @@ const SYLLABUS_REGISTRY: SubjectSyllabus[] = [
     subjectCode: 'ECON-SOC',
     gradeLevel: 12,
     stream: StreamType.SOCIAL_SCIENCE,
-    pdfRelativePath: 'content_sources/textbooks/Grade_12/Social_Science/G12-Economics-STB-2023-web.pdf',
+    pdfRelativePath: 'content_sources/textbooks/Grade_12/Social_Science/grade 12-economics_fetena_net_7ff1.pdf',
     units: [
       {
         number: 1,

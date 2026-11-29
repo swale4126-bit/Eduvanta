@@ -1,6 +1,3 @@
-// Eduvanta Database Schema (PostgreSQL via Prisma ORM)
-// Aligned with Eduvanta Charter Chapter 19
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -10,9 +7,487 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// ==========================================
-// 1. User & Account Management
-// ==========================================
+model User {
+  id                 String                    @id @default(uuid())
+  email              String?                   @unique
+  phoneNumber        String?                   @unique
+  passwordHash       String
+  fullName           String
+  role               UserRole                  @default(STUDENT)
+  status             AccountStatus             @default(ACTIVE)
+  gradeLevel         Int?
+  stream             StreamType?               @default(GENERAL)
+  preferredLang      String                    @default("en")
+  isVerified         Boolean                   @default(false)
+  createdAt          DateTime                  @default(now())
+  updatedAt          DateTime                  @updatedAt
+  attempts           AssessmentAttempt[]
+  examAttempts       ExamAttempt[]
+  flashcards         Flashcard[]
+  experimentReports  LabExperimentReport[]
+  progress           LessonProgress[]
+  savedQuestions     SavedQuestion[]
+  textbookBookmarks  TextbookBookmark[]
+  textbookHighlights TextbookHighlight[]
+  textbookProgress   TextbookReadingProgress[]
+  notes              UserNote[]
+  studyGoals         StudyGoal[]
+  sessions           UserSession[]
+  conversations      ChatConversation[]
+
+  @@index([email])
+  @@index([phoneNumber])
+}
+
+model UserSession {
+  id           String   @id @default(uuid())
+  userId       String
+  refreshToken String   @unique
+  deviceInfo   String?
+  ipAddress    String?
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Grade {
+  id          String    @id @default(uuid())
+  level       Int       @unique
+  name        String
+  description String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  subjects    Subject[]
+}
+
+model Subject {
+  id          String       @id @default(uuid())
+  name        String
+  code        String
+  gradeId     String
+  stream      StreamType   @default(GENERAL)
+  iconUrl     String?
+  colorHex    String?
+  orderIndex  Int          @default(0)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  chapters    Chapter[]
+  exams       Exam[]
+  grade       Grade        @relation(fields: [gradeId], references: [id], onDelete: Cascade)
+  textbook    Textbook?
+  virtualLabs VirtualLab[]
+
+  @@unique([gradeId, code])
+  @@index([gradeId])
+}
+
+model Chapter {
+  id          String   @id @default(uuid())
+  title       String
+  number      Int
+  description String?
+  subjectId   String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  subject     Subject  @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  topics      Topic[]
+
+  @@index([subjectId])
+}
+
+model Topic {
+  id                   String       @id @default(uuid())
+  title                String
+  number               Int
+  description          String?
+  chapterId            String
+  createdAt            DateTime     @default(now())
+  updatedAt            DateTime     @updatedAt
+  learningObjectives   String[]     @default([])
+  prerequisiteTopicIds String[]     @default([])
+  lessons              Lesson[]
+  questions            Question[]
+  chapter              Chapter      @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  virtualLabs          VirtualLab[]
+
+  @@index([chapterId])
+}
+
+model Lesson {
+  id          String           @id @default(uuid())
+  title       String
+  orderIndex  Int              @default(0)
+  topicId     String
+  contentBody String
+  videoUrl    String?
+  durationMin Int?             @default(15)
+  status      ContentStatus    @default(PUBLISHED)
+  sourceRef   String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  topic       Topic            @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  progress    LessonProgress[]
+
+  @@index([topicId])
+}
+
+model LessonProgress {
+  id           String   @id @default(uuid())
+  userId       String
+  lessonId     String
+  isCompleted  Boolean  @default(false)
+  timeSpentSec Int      @default(0)
+  lastReadAt   DateTime @default(now())
+  lesson       Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, lessonId])
+  @@index([userId])
+}
+
+model Question {
+  id                    String                    @id @default(uuid())
+  topicId               String
+  prompt                String
+  imageUrl              String?
+  difficulty            DifficultyLevel           @default(MEDIUM)
+  explanation           String
+  createdAt             DateTime                  @default(now())
+  updatedAt             DateTime                  @updatedAt
+  approvalStatus        ContentApprovalStatus     @default(VERIFIED_APPROVED)
+  learningObjective     String?
+  prerequisiteTopicIds  String[]                  @default([])
+  sourceDocument        String?
+  sourceExplanationDoc  String?
+  sourceType            QuestionSourceType        @default(PAST_ENTRANCE_EXAM)
+  verifiedBy            String?
+  diagramAssetsJson     Json?
+  examRound             String?
+  examYear              Int?
+  explanationPageNumber Int?
+  matchConfidence       Float?
+  passageText           String?
+  practiceLevel         PracticeStyleLevel        @default(APPLICATION)
+  questionNumber        Int?
+  reviewFlagReason      String?
+  sectionTitle          String?
+  simplifiedExplanation String?
+  sourcePageNumber      Int?
+  stepByStepExplanation String?
+  textbookReference     String?
+  assessmentAnswers     AssessmentAttemptAnswer[]
+  examAnswers           ExamAttemptAnswer[]
+  examQuestions         ExamQuestion[]
+  topic                 Topic                     @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  options               QuestionOption[]
+  savedBy               SavedQuestion[]
+
+  @@index([topicId])
+  @@index([sourceType])
+  @@index([approvalStatus])
+  @@index([examYear])
+  @@index([practiceLevel])
+}
+
+model QuestionOption {
+  id         String   @id @default(uuid())
+  questionId String
+  label      String
+  text       String
+  isCorrect  Boolean  @default(false)
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([questionId])
+}
+
+model AssessmentAttempt {
+  id           String                    @id @default(uuid())
+  userId       String
+  totalScore   Float
+  maxScore     Float
+  timeSpentSec Int
+  completedAt  DateTime                  @default(now())
+  subjectId    String?
+  topicId      String?
+  clientSyncId String?                   @unique
+  gradeLevel   Int?
+  sourceFilter QuestionSourceType?
+  user         User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  answers      AssessmentAttemptAnswer[]
+
+  @@index([userId])
+  @@index([topicId])
+  @@index([subjectId])
+}
+
+model AssessmentAttemptAnswer {
+  id               String            @id @default(uuid())
+  attemptId        String
+  questionId       String
+  selectedOptionId String?
+  isCorrect        Boolean
+  timeSpentSec     Int               @default(0)
+  attempt          AssessmentAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question         Question          @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([attemptId])
+  @@index([questionId])
+}
+
+model Exam {
+  id                     String         @id @default(uuid())
+  title                  String
+  code                   String         @unique
+  subjectId              String
+  year                   Int?
+  durationMinutes        Int            @default(60)
+  totalMarks             Float          @default(100)
+  passMarks              Float          @default(50)
+  instructions           String?
+  isNationalExam         Boolean        @default(true)
+  createdAt              DateTime       @default(now())
+  updatedAt              DateTime       @updatedAt
+  answerPdfUrl           String?
+  examType               ExamType       @default(PAST_NATIONAL_EXAM)
+  originalPdfUrl         String?
+  stream                 StreamType     @default(GENERAL)
+  extractionStatus       String         @default("PENDING")
+  flaggedCount           Int            @default(0)
+  isPublished            Boolean        @default(true)
+  packVersion            Int            @default(1)
+  roundLabel             String?
+  totalOriginalQuestions Int?
+  verifiedCount          Int            @default(0)
+  versionLabel           String?
+  subject                Subject        @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  attempts               ExamAttempt[]
+  examQuestions          ExamQuestion[]
+
+  @@index([subjectId])
+  @@index([examType])
+}
+
+model ExamQuestion {
+  id         String   @id @default(uuid())
+  examId     String
+  questionId String
+  orderIndex Int      @default(0)
+  marks      Float    @default(1.0)
+  exam       Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([examId, questionId])
+  @@index([examId])
+}
+
+model ExamAttempt {
+  id                String              @id @default(uuid())
+  userId            String
+  examId            String
+  score             Float               @default(0)
+  maxScore          Float               @default(0)
+  percentage        Float               @default(0)
+  passed            Boolean             @default(false)
+  timeSpentSec      Int                 @default(0)
+  completedAt       DateTime            @default(now())
+  clientSyncId      String?             @unique
+  lastQuestionIndex Int                 @default(0)
+  mode              ExamMode            @default(SIMULATED_EXAM)
+  status            AttemptStatus       @default(SUBMITTED)
+  updatedAt         DateTime            @default(now())
+  exam              Exam                @relation(fields: [examId], references: [id], onDelete: Cascade)
+  user              User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  answers           ExamAttemptAnswer[]
+
+  @@index([userId])
+  @@index([examId])
+  @@index([userId, examId, mode])
+}
+
+model ExamAttemptAnswer {
+  id               String      @id @default(uuid())
+  attemptId        String
+  questionId       String
+  selectedOptionId String?
+  isCorrect        Boolean     @default(false)
+  timeSpentSec     Int         @default(0)
+  checkedAt        DateTime?
+  isFlagged        Boolean     @default(false)
+  attempt          ExamAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question         Question    @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([attemptId, questionId])
+  @@index([attemptId])
+  @@index([questionId])
+}
+
+model UserNote {
+  id           String   @id @default(uuid())
+  userId       String
+  title        String
+  content      String
+  subjectName  String?
+  chapterTitle String?
+  lessonId     String?
+  isAiGen      Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model SavedQuestion {
+  id         String   @id @default(uuid())
+  userId     String
+  questionId String
+  notes      String?
+  createdAt  DateTime @default(now())
+  examId     String?
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, questionId])
+  @@index([userId])
+}
+
+model Flashcard {
+  id           String   @id @default(uuid())
+  userId       String
+  frontText    String
+  backText     String
+  category     String?
+  subjectName  String?
+  easeFactor   Float    @default(2.5)
+  interval     Int      @default(0)
+  repetition   Int      @default(0)
+  nextReviewAt DateTime @default(now())
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model StudyGoal {
+  id               String   @id @default(uuid())
+  userId           String
+  title            String
+  targetMinutes    Int      @default(30)
+  completedMinutes Int      @default(0)
+  isCompleted      Boolean  @default(false)
+  date             DateTime @default(now())
+  subjectName      String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, date])
+}
+
+model VirtualLab {
+  id                 String                @id @default(uuid())
+  title              String
+  subjectId          String
+  topicId            String?
+  templateType       String
+  description        String
+  learningObjectives String
+  parametersConfig   Json
+  isVerified         Boolean               @default(true)
+  createdAt          DateTime              @default(now())
+  updatedAt          DateTime              @updatedAt
+  experimentReports  LabExperimentReport[]
+  subject            Subject               @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  topic              Topic?                @relation(fields: [topicId], references: [id])
+
+  @@index([subjectId])
+  @@index([topicId])
+}
+
+model Textbook {
+  id              String                    @id @default(uuid())
+  subjectId       String                    @unique
+  title           String
+  gradeLevel      Int
+  filePath        String
+  totalPages      Int                       @default(1)
+  fileSizeBytes   Int?
+  editionYear     String?
+  tableOfContents Json?
+  createdAt       DateTime                  @default(now())
+  updatedAt       DateTime                  @updatedAt
+  subject         Subject                   @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  bookmarks       TextbookBookmark[]
+  highlights      TextbookHighlight[]
+  readingProgress TextbookReadingProgress[]
+
+  @@index([gradeLevel])
+}
+
+model TextbookReadingProgress {
+  id              String   @id @default(uuid())
+  userId          String
+  textbookId      String
+  lastReadPage    Int      @default(1)
+  totalPages      Int      @default(1)
+  percentComplete Float    @default(0)
+  preferredTheme  String   @default("original")
+  zoomLevel       Float    @default(1.0)
+  updatedAt       DateTime @updatedAt
+  textbook        Textbook @relation(fields: [textbookId], references: [id], onDelete: Cascade)
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, textbookId])
+  @@index([userId])
+}
+
+model TextbookBookmark {
+  id         String   @id @default(uuid())
+  userId     String
+  textbookId String
+  pageNumber Int
+  title      String?
+  createdAt  DateTime @default(now())
+  textbook   Textbook @relation(fields: [textbookId], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, textbookId])
+}
+
+model TextbookHighlight {
+  id           String   @id @default(uuid())
+  userId       String
+  textbookId   String
+  pageNumber   Int
+  colorHex     String   @default("#FDE047")
+  selectedText String?
+  noteText     String?
+  createdAt    DateTime @default(now())
+  textbook     Textbook @relation(fields: [textbookId], references: [id], onDelete: Cascade)
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, textbookId])
+}
+
+model LabExperimentReport {
+  id            String     @id @default(uuid())
+  userId        String
+  labId         String
+  title         String
+  hypothesis    String?
+  variablesData Json
+  observations  String
+  conclusions   String?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  virtualLab    VirtualLab @relation(fields: [labId], references: [id], onDelete: Cascade)
+  user          User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
 
 enum UserRole {
   STUDENT
@@ -32,122 +507,6 @@ enum StreamType {
   GENERAL
 }
 
-model User {
-  id            String         @id @default(uuid())
-  email         String?        @unique
-  phoneNumber   String?        @unique
-  passwordHash  String
-  fullName      String
-  role          UserRole       @default(STUDENT)
-  status        AccountStatus  @default(ACTIVE)
-  gradeLevel    Int?           // 9, 10, 11, 12 or null for unassigned
-  stream        StreamType?    @default(GENERAL)
-  preferredLang String         @default("en")
-  isVerified    Boolean        @default(false)
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
-
-  // Relationships
-  sessions        UserSession[]
-  notes           UserNote[]
-  savedQuestions  SavedQuestion[]
-  flashcards      Flashcard[]
-  progress        LessonProgress[]
-  attempts        AssessmentAttempt[]
-  examAttempts    ExamAttempt[]
-  textbookProgress TextbookReadingProgress[]
-  textbookBookmarks TextbookBookmark[]
-  textbookHighlights TextbookHighlight[]
-  experimentReports LabExperimentReport[]
-
-  @@index([email])
-  @@index([phoneNumber])
-}
-
-model UserSession {
-  id           String   @id @default(uuid())
-  userId       String
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  refreshToken String   @unique
-  deviceInfo   String?
-  ipAddress    String?
-  expiresAt    DateTime
-  createdAt    DateTime @default(now())
-
-  @@index([userId])
-}
-
-// ==========================================
-// 2. Curriculum Management Hierarchy
-// ==========================================
-
-model Grade {
-  id          String     @id @default(uuid())
-  level       Int        @unique // 9, 10, 11, 12
-  name        String     // e.g. "Grade 9"
-  description String?
-  subjects    Subject[]
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
-}
-
-model Subject {
-  id          String      @id @default(uuid())
-  name        String      // e.g., "Physics", "Chemistry", "Mathematics"
-  code        String      // e.g., "PHY-G11-NAT"
-  gradeId     String
-  grade       Grade       @relation(fields: [gradeId], references: [id], onDelete: Cascade)
-  stream      StreamType  @default(GENERAL)
-  iconUrl     String?
-  colorHex    String?     // Primary theme accent for the subject
-  orderIndex  Int         @default(0)
-  chapters    Chapter[]
-  exams       Exam[]
-  virtualLabs VirtualLab[]
-  textbook    Textbook?
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
-
-  @@unique([gradeId, code])
-  @@index([gradeId])
-}
-
-model Chapter {
-  id          String      @id @default(uuid())
-  title       String
-  number      Int
-  description String?
-  subjectId   String
-  subject     Subject     @relation(fields: [subjectId], references: [id], onDelete: Cascade)
-  topics      Topic[]
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
-
-  @@index([subjectId])
-}
-
-model Topic {
-  id                    String        @id @default(uuid())
-  title                 String
-  number                Int
-  description           String?
-  chapterId             String
-  chapter               Chapter       @relation(fields: [chapterId], references: [id], onDelete: Cascade)
-  prerequisiteTopicIds  String[]      @default([]) // Foundational topics from earlier grades needed
-  learningObjectives    String[]      @default([]) // MoE curriculum competence benchmarks
-  lessons               Lesson[]
-  questions             Question[]
-  virtualLabs           VirtualLab[]
-  createdAt             DateTime      @default(now())
-  updatedAt             DateTime      @updatedAt
-
-  @@index([chapterId])
-}
-
-// ==========================================
-// 3. Educational Content Management
-// ==========================================
-
 enum ContentStatus {
   DRAFT
   AWAITING_REVIEW
@@ -156,42 +515,6 @@ enum ContentStatus {
   ARCHIVED
 }
 
-model Lesson {
-  id             String          @id @default(uuid())
-  title          String
-  orderIndex     Int             @default(0)
-  topicId        String
-  topic          Topic           @relation(fields: [topicId], references: [id], onDelete: Cascade)
-  contentBody    String          // Structured Markdown or Rich JSON
-  videoUrl       String?
-  durationMin    Int?            @default(15)
-  status         ContentStatus   @default(PUBLISHED)
-  sourceRef      String?         // Reference e.g. "MoE Textbook Grade 11 Physics, pp. 45-52"
-  progress       LessonProgress[]
-  createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
-
-  @@index([topicId])
-}
-
-model LessonProgress {
-  id          String   @id @default(uuid())
-  userId      String
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  lessonId    String
-  lesson      Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
-  isCompleted Boolean  @default(false)
-  timeSpentSec Int     @default(0)
-  lastReadAt  DateTime @default(now())
-
-  @@unique([userId, lessonId])
-  @@index([userId])
-}
-
-// ==========================================
-// 4. Question Bank & Assessment Management
-// ==========================================
-
 enum DifficultyLevel {
   EASY
   MEDIUM
@@ -199,315 +522,85 @@ enum DifficultyLevel {
 }
 
 enum QuestionSourceType {
-  TEXTBOOK_EXERCISE    // Extracted from official Ethiopian MoE student textbook exercises
-  PAST_ENTRANCE_EXAM   // Historical Ethiopian University Entrance Examination (EUEE/ESLCE) paper
-  AI_GENERATED         // Curriculum-grounded AI generated practice item
+  TEXTBOOK_EXERCISE
+  PAST_ENTRANCE_EXAM
+  AI_GENERATED
 }
 
 enum ContentApprovalStatus {
-  DRAFT                // Raw extracted/generated, awaiting review
-  PENDING_REVIEW       // Paired with explanation and matched to curriculum topic
-  VERIFIED_APPROVED    // Manually verified by owner/educator; active for student learning
-  REJECTED             // Flagged as defective or substandard
+  DRAFT
+  PENDING_REVIEW
+  VERIFIED_APPROVED
+  REJECTED
 }
 
 enum ExamType {
-  PAST_NATIONAL_EXAM   // Authentic past entrance examination booklet
-  FULL_MOCK_SIMULATOR  // Configurable timed mock test simulator
+  PAST_NATIONAL_EXAM
+  FULL_MOCK_SIMULATOR
 }
 
-model Question {
-  id                    String                @id @default(uuid())
-  topicId               String
-  topic                 Topic                 @relation(fields: [topicId], references: [id], onDelete: Cascade)
-  prompt                String                // Question stem
-  imageUrl              String?
-  difficulty            DifficultyLevel       @default(MEDIUM)
-  explanation           String                // Step-by-step reasoning
-  sourceType            QuestionSourceType    @default(PAST_ENTRANCE_EXAM)
-  approvalStatus        ContentApprovalStatus @default(VERIFIED_APPROVED)
-  sourceDocument        String?               // e.g. "2016_EUEE_Physics.pdf, Page 12, Q24"
-  sourceExplanationDoc  String?               // e.g. "2016_EUEE_Physics_Solutions.pdf, Page 6"
-  verifiedBy            String?               // Reviewer/Admin name or ID
-  learningObjective     String?               // Ethiopian MoE curriculum competence benchmark
-  prerequisiteTopicIds  String[]              @default([]) // Foundational topics from earlier grades needed
-  options               QuestionOption[]
-  savedBy               SavedQuestion[]
-  examQuestions         ExamQuestion[]
-  examAnswers           ExamAttemptAnswer[]
-  assessmentAnswers     AssessmentAttemptAnswer[]
-  createdAt             DateTime              @default(now())
-  updatedAt             DateTime              @updatedAt
-
-  @@index([topicId])
-  @@index([sourceType])
-  @@index([approvalStatus])
+enum AttemptStatus {
+  IN_PROGRESS
+  SUBMITTED
 }
 
-model QuestionOption {
-  id         String   @id @default(uuid())
-  questionId String
-  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
-  label      String   // e.g. "A", "B", "C", "D"
-  text       String   // Option text
-  isCorrect  Boolean  @default(false)
-
-  @@index([questionId])
+enum ExamMode {
+  INTERACTIVE_STUDY
+  SIMULATED_EXAM
 }
 
-model AssessmentAttempt {
-  id           String                    @id @default(uuid())
-  userId       String
-  user         User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  topicId      String?
+enum PracticeStyleLevel {
+  FOUNDATION
+  APPLICATION
+  ENTRANCE_STYLE
+}
+
+// ==========================================
+// 8. AI Tutor, RAG Knowledge Chunks & Conversations
+// ==========================================
+
+model KnowledgeChunk {
+  id              String      @id @default(uuid())
+  gradeLevel      Int         // 9, 10, 11, 12
+  stream          StreamType  @default(GENERAL)
+  subjectName     String
+  chapterTitle    String
+  topicTitle      String
+  sourceTextbook  String      // e.g. "Grade 11 Physics Student Textbook"
+  unitNumber      Int?
+  startPage       Int
+  endPage         Int
+  content         String      // Verified excerpt / formula / derivation
+  keywords        String[]    @default([])
+  isApproved      Boolean     @default(true)
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  @@index([gradeLevel, subjectName])
+  @@index([isApproved])
+}
+
+model ChatConversation {
+  id           String        @id @default(uuid())
+  userId       String?
+  user         User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title        String        // e.g. "Newton's Second Law & Friction"
   subjectId    String?
-  totalScore   Float
-  maxScore     Float
-  timeSpentSec Int
-  completedAt  DateTime                  @default(now())
-  answers      AssessmentAttemptAnswer[]
-
-  @@index([userId])
-  @@index([topicId])
-}
-
-model AssessmentAttemptAnswer {
-  id               String            @id @default(uuid())
-  attemptId        String
-  attempt          AssessmentAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
-  questionId       String
-  question         Question          @relation(fields: [questionId], references: [id], onDelete: Cascade)
-  selectedOptionId String?
-  isCorrect        Boolean
-  timeSpentSec     Int               @default(0)
-
-  @@index([attemptId])
-  @@index([questionId])
-}
-
-model Exam {
-  id              String         @id @default(uuid())
-  title           String
-  code            String         @unique
-  subjectId       String
-  subject         Subject        @relation(fields: [subjectId], references: [id], onDelete: Cascade)
-  year            Int?           // e.g. 2015, 2016
-  examType        ExamType       @default(PAST_NATIONAL_EXAM)
-  stream          StreamType     @default(GENERAL)
-  durationMinutes Int            @default(60)
-  totalMarks      Float          @default(100)
-  passMarks       Float          @default(50)
-  instructions    String?
-  isNationalExam  Boolean        @default(true)
-  originalPdfUrl  String?        // Link to archived raw examination PDF booklet
-  answerPdfUrl    String?        // Link to archived official solutions PDF
-  examQuestions   ExamQuestion[]
-  attempts        ExamAttempt[]
-  createdAt       DateTime       @default(now())
-  updatedAt       DateTime       @updatedAt
-
-  @@index([subjectId])
-  @@index([examType])
-}
-
-model ExamQuestion {
-  id         String   @id @default(uuid())
-  examId     String
-  exam       Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
-  questionId String
-  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
-  orderIndex Int      @default(0)
-  marks      Float    @default(1.0)
-
-  @@unique([examId, questionId])
-  @@index([examId])
-}
-
-model ExamAttempt {
-  id           String             @id @default(uuid())
-  userId       String
-  user         User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  examId       String
-  exam         Exam               @relation(fields: [examId], references: [id], onDelete: Cascade)
-  score        Float
-  maxScore     Float
-  percentage   Float
-  passed       Boolean
-  timeSpentSec Int
-  answers      ExamAttemptAnswer[]
-  completedAt  DateTime           @default(now())
-
-  @@index([userId])
-  @@index([examId])
-}
-
-model ExamAttemptAnswer {
-  id               String      @id @default(uuid())
-  attemptId        String
-  attempt          ExamAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
-  questionId       String
-  question         Question    @relation(fields: [questionId], references: [id], onDelete: Cascade)
-  selectedOptionId String?
-  isCorrect        Boolean
-  timeSpentSec     Int         @default(0)
-
-  @@index([attemptId])
-  @@index([questionId])
-}
-
-// ==========================================
-// 5. Personal Learning Workspace
-// ==========================================
-
-model UserNote {
-  id        String   @id @default(uuid())
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  title     String
-  content   String   // Markdown / Note text
-  lessonId  String?  // Optional attachment to lesson
-  isAiGen   Boolean  @default(false)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  messages     ChatMessage[]
 
   @@index([userId])
 }
 
-model SavedQuestion {
-  id         String   @id @default(uuid())
-  userId     String
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  questionId String
-  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
-  notes      String?
-  createdAt  DateTime @default(now())
+model ChatMessage {
+  id              String           @id @default(uuid())
+  conversationId  String
+  conversation    ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role            String           // "user" | "assistant"
+  content         String
+  sourceCitations Json?            // Array of [{ textbook, unitNumber, pageNumber, excerpt }]
+  createdAt       DateTime         @default(now())
 
-  @@unique([userId, questionId])
-  @@index([userId])
-}
-
-model Flashcard {
-  id          String   @id @default(uuid())
-  userId      String
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  frontText   String
-  backText    String
-  category    String?
-  repetition  Int      @default(0)
-  nextReviewAt DateTime @default(now())
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-
-  @@index([userId])
-}
-
-// ==========================================
-// 6. Virtual Laboratories & Simulations
-// ==========================================
-
-model VirtualLab {
-  id                 String     @id @default(uuid())
-  title              String
-  subjectId          String
-  subject            Subject    @relation(fields: [subjectId], references: [id], onDelete: Cascade)
-  topicId            String?
-  topic              Topic?     @relation(fields: [topicId], references: [id], onDelete: SetNull)
-  templateType       String     // e.g., "PENDULUM", "CIRCUIT", "TITRATION", "RAY_OPTICS", "FREE_FALL"
-  description        String
-  learningObjectives String
-  parametersConfig   Json       // Default variables, ranges, slider steps, constants
-  isVerified         Boolean    @default(true)
-  experimentReports  LabExperimentReport[]
-  createdAt          DateTime   @default(now())
-  updatedAt          DateTime   @updatedAt
-
-  @@index([subjectId])
-  @@index([topicId])
-}
-
-// ==========================================
-// 7. Complete Textbook Reading & Personal Workspace
-// ==========================================
-
-model Textbook {
-  id              String                    @id @default(uuid())
-  subjectId       String                    @unique
-  subject         Subject                   @relation(fields: [subjectId], references: [id], onDelete: Cascade)
-  title           String
-  gradeLevel      Int                       // 9, 10, 11, 12
-  filePath        String                    // Relative path in backend/content_sources/textbooks
-  totalPages      Int                       @default(1)
-  fileSizeBytes   Int?
-  editionYear     String?                   // e.g. "2023 New Curriculum"
-  tableOfContents Json?                     // [{ unitNumber: 1, title: "Kinematics", startPage: 12 }]
-  createdAt       DateTime                  @default(now())
-  updatedAt       DateTime                  @updatedAt
-
-  readingProgress TextbookReadingProgress[]
-  bookmarks       TextbookBookmark[]
-  highlights      TextbookHighlight[]
-
-  @@index([gradeLevel])
-}
-
-model TextbookReadingProgress {
-  id              String   @id @default(uuid())
-  userId          String
-  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  textbookId      String
-  textbook        Textbook @relation(fields: [textbookId], references: [id], onDelete: Cascade)
-  lastReadPage    Int      @default(1)
-  totalPages      Int      @default(1)
-  percentComplete Float    @default(0)
-  preferredTheme  String   @default("original") // original, light, sepia, dark, custom
-  zoomLevel       Float    @default(1.0)
-  updatedAt       DateTime @updatedAt
-
-  @@unique([userId, textbookId])
-  @@index([userId])
-}
-
-model TextbookBookmark {
-  id         String   @id @default(uuid())
-  userId     String
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  textbookId String
-  textbook   Textbook @relation(fields: [textbookId], references: [id], onDelete: Cascade)
-  pageNumber Int
-  title      String?  // e.g. "Unit 2: Vectors & Kinematics"
-  createdAt  DateTime @default(now())
-
-  @@index([userId, textbookId])
-}
-
-model TextbookHighlight {
-  id           String   @id @default(uuid())
-  userId       String
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  textbookId   String
-  textbook     Textbook @relation(fields: [textbookId], references: [id], onDelete: Cascade)
-  pageNumber   Int
-  colorHex     String   @default("#FDE047") // Yellow, Green, Pink, Blue
-  selectedText String?
-  noteText     String?  // Attached personal note
-  createdAt    DateTime @default(now())
-
-  @@index([userId, textbookId])
-}
-
-model LabExperimentReport {
-  id            String     @id @default(uuid())
-  userId        String
-  user          User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  labId         String
-  virtualLab    VirtualLab @relation(fields: [labId], references: [id], onDelete: Cascade)
-  title         String
-  hypothesis    String?
-  variablesData Json       // Input variables used in experiment
-  observations  String     // Student notes/observations
-  conclusions   String?
-  createdAt     DateTime   @default(now())
-  updatedAt     DateTime   @updatedAt
-
-  @@index([userId])
+  @@index([conversationId])
 }

@@ -1,5 +1,6 @@
 // Authentication Service — Registration, Login, JWT Tokens, and Session Rotation
 
+import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { prisma } from '../../config/prisma.js';
@@ -202,13 +203,13 @@ export class AuthService {
     const accessToken = jwt.sign(
       { userId, role },
       env.JWT_ACCESS_SECRET,
-      { expiresIn: env.JWT_ACCESS_EXPIRES_IN as any }
+      { expiresIn: env.JWT_ACCESS_EXPIRES_IN as any, jwtid: crypto.randomUUID() }
     );
 
     const refreshToken = jwt.sign(
       { userId },
       env.JWT_REFRESH_SECRET,
-      { expiresIn: env.JWT_REFRESH_EXPIRES_IN as any }
+      { expiresIn: env.JWT_REFRESH_EXPIRES_IN as any, jwtid: crypto.randomUUID() }
     );
 
     // Session expires in 7 days

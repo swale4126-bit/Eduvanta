@@ -7,6 +7,7 @@ import { aiRoutes } from '../modules/ai/ai.routes.js';
 import { adminRoutes } from '../modules/admin/admin.routes.js';
 import { analyticsRoutes } from '../modules/analytics/analytics.routes.js';
 import { textbookRoutes } from '../modules/textbook/textbook.routes.js';
+import { workspaceRoutes } from '../modules/workspace/workspace.routes.js';
 
 const apiRouter = Router();
 
@@ -19,6 +20,7 @@ apiRouter.use('/practice', practiceRoutes);
 apiRouter.use('/ai', aiRoutes);
 apiRouter.use('/admin', adminRoutes);
 apiRouter.use('/analytics', analyticsRoutes);
+apiRouter.use('/workspace', workspaceRoutes);
 
 export { apiRouter };
 

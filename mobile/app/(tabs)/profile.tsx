@@ -183,6 +183,44 @@ export default function ProfileScreen() {
         {/* App Settings */}
         <Text style={styles.sectionLabel}>Learning Progress & Settings</Text>
         <View style={styles.settingsGroup}>
+          {/* Student Learning Workspace */}
+          <Pressable
+            style={styles.settingsItem}
+            onPress={() => router.push('/workspace' as any)}
+            accessibilityRole="button"
+            accessibilityLabel="Open Student Learning Workspace"
+          >
+            <View style={[styles.settingsIconContainer, { backgroundColor: '#DCFCE7' }]}>
+              <Text style={styles.settingsIcon}>🗂️</Text>
+            </View>
+            <View style={styles.settingsTextBlock}>
+              <Text style={styles.settingsTitle}>Learning Workspace</Text>
+              <Text style={styles.settingsValue}>SM-2 Flashcards, Notes & Daily Goals</Text>
+            </View>
+            <Text style={styles.settingsChevron}>›</Text>
+          </Pressable>
+
+          <View style={styles.settingsDivider} />
+
+          {/* Teacher Demonstration Hub */}
+          <Pressable
+            style={styles.settingsItem}
+            onPress={() => router.push('/teacher' as any)}
+            accessibilityRole="button"
+            accessibilityLabel="Open Teacher Demonstration Hub"
+          >
+            <View style={[styles.settingsIconContainer, { backgroundColor: '#FEF3C7' }]}>
+              <Text style={styles.settingsIcon}>👨‍🏫</Text>
+            </View>
+            <View style={styles.settingsTextBlock}>
+              <Text style={styles.settingsTitle}>Teacher Demonstration Hub</Text>
+              <Text style={styles.settingsValue}>Lesson plans & projector workbenches</Text>
+            </View>
+            <Text style={styles.settingsChevron}>›</Text>
+          </Pressable>
+
+          <View style={styles.settingsDivider} />
+
           {/* Exam Readiness & Diagnostic Analytics */}
           <Pressable
             style={styles.settingsItem}

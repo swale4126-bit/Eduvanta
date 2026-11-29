@@ -4,7 +4,32 @@ import { PrismaClient } from '@prisma/client';
 
 const prisma = new PrismaClient();
 
-function getPdfPageCount(filePath: string): number {
+let pdfjsLib: any = null;
+try {
+  const pPath = path.resolve(process.cwd(), 'public/pdfjs/pdf.min.js');
+  const wPath = path.resolve(process.cwd(), 'public/pdfjs/pdf.worker.min.js');
+  if (fs.existsSync(pPath)) {
+    pdfjsLib = require(pPath);
+    if (pdfjsLib?.GlobalWorkerOptions && fs.existsSync(wPath)) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = wPath;
+    }
+  }
+} catch {
+  pdfjsLib = null;
+}
+
+async function getPdfPageCount(filePath: string): Promise<number> {
+  if (pdfjsLib) {
+    try {
+      const data = new Uint8Array(fs.readFileSync(filePath));
+      const doc = await pdfjsLib.getDocument({ data, verbosity: 0 }).promise;
+      if (doc?.numPages && doc.numPages > 0) {
+        return doc.numPages;
+      }
+    } catch {
+      // fallback to buffer parse
+    }
+  }
   try {
     const buffer = fs.readFileSync(filePath);
     const content = buffer.toString('latin1');
@@ -81,7 +106,7 @@ const TEXTBOOK_MAPPINGS: TextbookMapping[] = [
   { gradeLevel: 12, subjectCode: 'HIST-SOC', subjectName: 'History', stream: 'SOCIAL_SCIENCE', relPath: 'content_sources/textbooks/Grade_12/Social_Science/G12-History-STB-2023-web.pdf' },
   { gradeLevel: 12, subjectCode: 'MATH-SOC', subjectName: 'Mathematics (Social)', stream: 'SOCIAL_SCIENCE', relPath: 'content_sources/textbooks/Grade_12/Social_Science/G12-Mathematics-STB-2023-web.pdf' },
   { gradeLevel: 12, subjectCode: 'ENG-SOC', subjectName: 'English', stream: 'SOCIAL_SCIENCE', relPath: 'content_sources/textbooks/Grade_12/Social_Science/G12-English-STB-2023-web.pdf' },
-  { gradeLevel: 12, subjectCode: 'ECON-SOC', subjectName: 'Economics', stream: 'SOCIAL_SCIENCE', relPath: 'content_sources/textbooks/Grade_11/Social_Science/G11-Economics-STB-2023-web.pdf' },
+  { gradeLevel: 12, subjectCode: 'ECON-SOC', subjectName: 'Economics', stream: 'SOCIAL_SCIENCE', relPath: 'content_sources/textbooks/Grade_12/Social_Science/grade 12-economics_fetena_net_7ff1.pdf' },
 ];
 
 async function ingestAllTextbooks() {
@@ -141,7 +166,7 @@ async function ingestAllTextbooks() {
     }
 
     const stat = fs.statSync(fullDiskPath);
-    const totalPages = getPdfPageCount(fullDiskPath);
+    const totalPages = await getPdfPageCount(fullDiskPath);
 
     // Build Table of Contents from chapters or fallback units
     let toc: any[] = [];

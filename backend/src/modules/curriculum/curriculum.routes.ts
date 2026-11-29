@@ -33,6 +33,12 @@ router.get('/labs', (req, res, next) => curriculumController.getVirtualLabs(req,
 // /api/v1/curriculum/labs/:labId
 router.get('/labs/:labId', (req, res, next) => curriculumController.getVirtualLab(req, res, next));
 
+// /api/v1/curriculum/practical-activities
+router.get('/practical-activities', (req, res, next) => curriculumController.getPracticalActivities(req, res, next));
+
+// /api/v1/curriculum/practical-activities/:id
+router.get('/practical-activities/:id', (req, res, next) => curriculumController.getPracticalActivity(req, res, next));
+
 // Lab Experiment Reports & Student Workspace
 router.post('/labs/:labId/reports', authenticate, (req, res, next) => curriculumController.saveLabReport(req, res, next));
 router.get('/labs/:labId/reports', authenticate, (req, res, next) => curriculumController.getLabReports(req, res, next));

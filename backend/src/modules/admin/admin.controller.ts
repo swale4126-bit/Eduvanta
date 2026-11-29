@@ -209,6 +209,33 @@ export class AdminController {
       next(error);
     }
   }
+
+  async extractExam(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const examId = String(req.params.examId);
+      const report = await adminService.extractExamPaper(examId);
+      res.status(200).json({
+        success: true,
+        message: `Extracted ${report.savedCount} questions (${report.verifiedCount} verified, ${report.flaggedCount} flagged)`,
+        data: report,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getExamExtractionStatus(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const exams = await adminService.getExamExtractionStatus();
+      res.status(200).json({
+        success: true,
+        message: 'Exam extraction status retrieved successfully',
+        data: exams,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
 }
 
 export const adminController = new AdminController();

@@ -12,6 +12,19 @@ const server = app.listen(env.PORT, '0.0.0.0', () => {
   console.log(`🌍 Environment: ${env.NODE_ENV}`);
 });
 
+process.on('uncaughtException', (err) => {
+  console.error('Uncaught Exception:', err);
+});
+
+process.on('unhandledRejection', (reason, promise) => {
+  console.error('Unhandled Rejection at:', promise, 'reason:', reason);
+});
+
+// Prevent process from exiting on Windows background stdin EOF
+if (process.stdin.isTTY === false) {
+  process.stdin.resume();
+}
+
 // Graceful shutdown
 process.on('SIGTERM', () => {
   console.log('SIGTERM signal received: closing HTTP server');

@@ -146,11 +146,11 @@ export default function AnalyticsScreen() {
                 <View style={styles.metricsRow}>
                   <View style={styles.metricCol}>
                     <Text style={styles.metricValue}>{overview.overallAccuracy}%</Text>
-                    <Text style={styles.metricLabel}>Overall Accuracy</Text>
+                    <Text style={styles.metricLabel}>Accuracy</Text>
                   </View>
                   <View style={styles.metricCol}>
                     <Text style={styles.metricValue}>{overview.mockExamAverage}%</Text>
-                    <Text style={styles.metricLabel}>Mock Exam Avg</Text>
+                    <Text style={styles.metricLabel}>Mock Avg</Text>
                   </View>
                   <View style={styles.metricCol}>
                     <Text style={styles.metricValue}>{overview.prerequisiteGapsCount}</Text>
@@ -163,6 +163,44 @@ export default function AnalyticsScreen() {
                     <Text style={[styles.metricLabel, { color: '#B91C1C', fontWeight: '700' }]}>
                       Weaknesses
                     </Text>
+                  </View>
+                </View>
+
+                {/* Extended Study Volume & Correct/Incorrect Counters (§6) */}
+                <View
+                  style={[
+                    styles.metricsRow,
+                    {
+                      marginTop: 8,
+                      paddingTop: 10,
+                      borderTopWidth: 1,
+                      borderTopColor: theme.colors.borderSubtle,
+                    },
+                  ]}
+                >
+                  <View style={styles.metricCol}>
+                    <Text style={styles.metricValue}>{overview.totalQuestionsPracticed}</Text>
+                    <Text style={styles.metricLabel}>Attempted</Text>
+                  </View>
+                  <View style={styles.metricCol}>
+                    <Text style={[styles.metricValue, { color: '#16A34A' }]}>
+                      {overview.correctCount}
+                    </Text>
+                    <Text style={styles.metricLabel}>Correct</Text>
+                  </View>
+                  <View style={styles.metricCol}>
+                    <Text style={[styles.metricValue, { color: '#DC2626' }]}>
+                      {overview.incorrectCount}
+                    </Text>
+                    <Text style={styles.metricLabel}>Incorrect</Text>
+                  </View>
+                  <View style={styles.metricCol}>
+                    <Text style={styles.metricValue}>{overview.studyTimeMinutes}m</Text>
+                    <Text style={styles.metricLabel}>Study Time</Text>
+                  </View>
+                  <View style={styles.metricCol}>
+                    <Text style={styles.metricValue}>{overview.savedQuestionsCount}</Text>
+                    <Text style={styles.metricLabel}>Saved</Text>
                   </View>
                 </View>
 
@@ -181,6 +219,256 @@ export default function AnalyticsScreen() {
                     />
                   </View>
                 </View>
+              </View>
+            )}
+
+            {/* Subject Performance & Entrance Readiness Breakdown (§6) */}
+            {overview && overview.subjectReadiness.length > 0 && (
+              <View style={styles.sectionContainer}>
+                <Text style={styles.sectionTitle}>Subject Performance</Text>
+                <Text style={styles.sectionSubtitle}>
+                  Accuracy and mastery across subjects you have practiced
+                </Text>
+
+                {overview.subjectReadiness.map((sub) => {
+                  const bandColor =
+                    sub.readinessBand === 'HIGH'
+                      ? '#16A34A'
+                      : sub.readinessBand === 'MEDIUM'
+                      ? '#D97706'
+                      : '#DC2626';
+                  return (
+                    <Pressable
+                      key={sub.subjectId}
+                      style={[styles.diagnosticCard, { marginBottom: 10 }]}
+                      onPress={() =>
+                        router.push({
+                          pathname: '/practice/session' as any,
+                          params: {
+                            subjectId: sub.subjectId,
+                            subjectName: sub.subjectName,
+                          },
+                        })
+                      }
+                    >
+                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                          <View
+                            style={{
+                              width: 10,
+                              height: 10,
+                              borderRadius: 5,
+                              backgroundColor: sub.colorHex || theme.colors.primary,
+                            }}
+                          />
+                          <Text style={{ fontSize: 14, fontWeight: '700', color: theme.colors.textPrimary }}>
+                            {sub.subjectName}
+                          </Text>
+                        </View>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                          <Text style={{ fontSize: 12, color: theme.colors.textSecondary }}>
+                            {sub.questionsAttempted} Qs
+                          </Text>
+                          <View style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: bandColor + '1A' }}>
+                            <Text style={{ fontSize: 11, fontWeight: '700', color: bandColor }}>
+                              {sub.accuracyPercentage}% • {sub.readinessBand}
+                            </Text>
+                          </View>
+                        </View>
+                      </View>
+                      <View style={styles.progressBarTrack}>
+                        <View
+                          style={[
+                            styles.progressBarFill,
+                            {
+                              width: `${Math.min(100, Math.max(0, sub.accuracyPercentage))}%`,
+                              backgroundColor: bandColor,
+                            },
+                          ]}
+                        />
+                      </View>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            )}
+
+            {/* Examination-Year Performance (§6) */}
+            {overview && overview.examYearPerformance.length > 0 && (
+              <View style={styles.sectionContainer}>
+                <Text style={styles.sectionTitle}>Entrance Examination-Year Performance</Text>
+                <Text style={styles.sectionSubtitle}>
+                  Your accuracy across EUEE past paper cohorts by year
+                </Text>
+
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+                  {overview.examYearPerformance.map((yr) => {
+                    const yrColor =
+                      yr.accuracyPercentage >= 75
+                        ? '#16A34A'
+                        : yr.accuracyPercentage >= 50
+                        ? '#D97706'
+                        : '#DC2626';
+                    return (
+                      <View
+                        key={yr.year}
+                        style={[
+                          styles.diagnosticCard,
+                          {
+                            flexBasis: '48%',
+                            flexGrow: 1,
+                            marginBottom: 0,
+                            paddingVertical: 12,
+                          },
+                        ]}
+                      >
+                        <Text style={{ fontSize: 12, fontWeight: '600', color: theme.colors.textSecondary }}>
+                          {yr.year} E.C. Paper
+                        </Text>
+                        <Text style={{ fontSize: 20, fontWeight: '800', color: yrColor, marginTop: 2 }}>
+                          {yr.accuracyPercentage}%
+                        </Text>
+                        <Text style={{ fontSize: 11, color: theme.colors.textSecondary, marginTop: 2 }}>
+                          {yr.correctCount}/{yr.questionsAttempted} correct
+                        </Text>
+                      </View>
+                    );
+                  })}
+                </View>
+              </View>
+            )}
+
+            {/* Improvement Over Time (§6) */}
+            {overview && overview.improvementTrend.length > 0 && (
+              <View style={styles.sectionContainer}>
+                <Text style={styles.sectionTitle}>Improvement Over Time</Text>
+                <Text style={styles.sectionSubtitle}>
+                  Recent interactive study, practice sets, and mock exam trajectory
+                </Text>
+
+                <View style={styles.diagnosticCard}>
+                  {overview.improvementTrend.slice(-6).map((pt, idx) => {
+                    const ptColor =
+                      pt.accuracyPercentage >= 75
+                        ? '#16A34A'
+                        : pt.accuracyPercentage >= 50
+                        ? '#D97706'
+                        : '#DC2626';
+                    return (
+                      <View
+                        key={`${pt.date}-${idx}`}
+                        style={{
+                          paddingVertical: 8,
+                          borderTopWidth: idx === 0 ? 0 : 1,
+                          borderTopColor: theme.colors.borderSubtle,
+                        }}
+                      >
+                        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+                          <View style={{ flex: 1, paddingRight: 8 }}>
+                            <Text numberOfLines={1} style={{ fontSize: 13, fontWeight: '600', color: theme.colors.textPrimary }}>
+                              {pt.label}
+                            </Text>
+                            <Text style={{ fontSize: 11, color: theme.colors.textSecondary }}>
+                              {pt.mode} • {pt.score}/{pt.maxScore}
+                            </Text>
+                          </View>
+                          <Text style={{ fontSize: 13, fontWeight: '800', color: ptColor }}>
+                            {pt.accuracyPercentage}%
+                          </Text>
+                        </View>
+                        <View style={styles.progressBarTrack}>
+                          <View
+                            style={[
+                              styles.progressBarFill,
+                              {
+                                width: `${Math.min(100, Math.max(0, pt.accuracyPercentage))}%`,
+                                backgroundColor: ptColor,
+                              },
+                            ]}
+                          />
+                        </View>
+                      </View>
+                    );
+                  })}
+                </View>
+              </View>
+            )}
+
+            {/* Repeated Mistakes & Saved Questions Quick Revision (§6) */}
+            {overview && (overview.repeatedMistakes.length > 0 || overview.savedQuestionsCount > 0) && (
+              <View style={styles.sectionContainer}>
+                <Text style={styles.sectionTitle}>Personalized Revision Queue</Text>
+                <Text style={styles.sectionSubtitle}>
+                  Questions missed multiple times and saved revision bookmarks
+                </Text>
+
+                <View style={{ flexDirection: 'row', gap: 10, marginBottom: 12 }}>
+                  {overview.repeatedMistakes.length > 0 && (
+                    <Pressable
+                      style={[styles.remedyButton, { flex: 1, justifyContent: 'center', paddingVertical: 10 }]}
+                      onPress={() => router.push('/practice/session?onlyMistakes=true' as any)}
+                    >
+                      <Ionicons name="refresh-outline" size={15} color="#FFFFFF" />
+                      <Text style={styles.remedyButtonText}>
+                        Retry Mistakes ({overview.repeatedMistakes.length})
+                      </Text>
+                    </Pressable>
+                  )}
+                  {overview.savedQuestionsCount > 0 && (
+                    <Pressable
+                      style={[
+                        styles.remedyButton,
+                        {
+                          flex: 1,
+                          justifyContent: 'center',
+                          paddingVertical: 10,
+                          backgroundColor: theme.colors.surfaceSubtle,
+                          borderWidth: 1,
+                          borderColor: theme.colors.primary,
+                        },
+                      ]}
+                      onPress={() => router.push('/practice/session?onlySaved=true' as any)}
+                    >
+                      <Ionicons name="bookmark" size={15} color={theme.colors.primary} />
+                      <Text style={[styles.remedyButtonText, { color: theme.colors.primary }]}>
+                        Saved ({overview.savedQuestionsCount})
+                      </Text>
+                    </Pressable>
+                  )}
+                </View>
+
+                {overview.repeatedMistakes.slice(0, 5).map((m) => (
+                  <Pressable
+                    key={m.questionId}
+                    style={[styles.diagnosticCard, { marginBottom: 8 }]}
+                    onPress={() =>
+                      router.push({
+                        pathname: '/practice/session' as any,
+                        params: {
+                          subjectId: m.subjectId,
+                          subjectName: m.subjectName,
+                          topicId: m.topicId,
+                          topicTitle: m.topicTitle,
+                          onlyMistakes: 'true',
+                        },
+                      })
+                    }
+                  >
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                      <Text style={{ fontSize: 11, fontWeight: '700', color: theme.colors.primary }}>
+                        Grade {m.gradeLevel} • {m.subjectName} • {m.topicTitle}
+                      </Text>
+                      <View style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: '#FEE2E2' }}>
+                        <Text style={{ fontSize: 11, fontWeight: '700', color: '#B91C1C' }}>
+                          Missed {m.wrongCount}×
+                        </Text>
+                      </View>
+                    </View>
+                    <Text numberOfLines={2} style={{ fontSize: 13, color: theme.colors.textPrimary, lineHeight: 18 }}>
+                      {m.prompt}
+                    </Text>
+                  </Pressable>
+                ))}
               </View>
             )}
 

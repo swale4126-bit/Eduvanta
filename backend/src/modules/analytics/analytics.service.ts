@@ -4,6 +4,9 @@
 import { prisma } from '../../config/prisma.js';
 import {
   DiagnosticClassification,
+  ExamYearPerformanceItem,
+  PerformanceTrendPoint,
+  RepeatedMistakeItem,
   TopicDiagnosticItem,
   PrerequisiteTopicRef,
   NationalEntranceReadiness,
@@ -29,8 +32,11 @@ interface PrereqTopicEntity {
 
 interface UnifiedAnswer {
   questionId: string;
+  questionPrompt: string;
   isCorrect: boolean;
   timeSpentSec: number;
+  examYear: number | null;
+  attemptedAt: Date;
   topicId: string;
   topicTitle: string;
   grade: number;
@@ -44,13 +50,23 @@ interface UnifiedAnswer {
 
 export class AnalyticsService {
   /**
-   * Fetch all question attempt records for a student across both Practice & Mock Exams
+   * Fetch all question attempt records for a student across both Practice & Exams
    */
   private async getStudentAnswerTelemetry(userId: string): Promise<UnifiedAnswer[]> {
     const [examAnswers, assessmentAnswers] = await Promise.all([
       prisma.examAttemptAnswer.findMany({
-        where: { attempt: { userId } },
+        where: {
+          attempt: { userId },
+          OR: [{ checkedAt: { not: null } }, { attempt: { status: 'SUBMITTED' } }],
+        },
         include: {
+          attempt: {
+            select: {
+              updatedAt: true,
+              completedAt: true,
+              exam: { select: { year: true } },
+            },
+          },
           question: {
             include: {
               topic: {
@@ -73,6 +89,7 @@ export class AnalyticsService {
       prisma.assessmentAttemptAnswer.findMany({
         where: { attempt: { userId } },
         include: {
+          attempt: { select: { completedAt: true } },
           question: {
             include: {
               topic: {
@@ -104,8 +121,11 @@ export class AnalyticsService {
 
       unified.push({
         questionId: a.questionId,
+        questionPrompt: a.question.prompt,
         isCorrect: a.isCorrect,
         timeSpentSec: a.timeSpentSec,
+        examYear: a.question.examYear ?? a.attempt?.exam?.year ?? null,
+        attemptedAt: a.checkedAt ?? a.attempt?.completedAt ?? a.attempt?.updatedAt ?? new Date(),
         topicId: topic.id,
         topicTitle: topic.title,
         grade: subject.grade?.level || 12,
@@ -126,8 +146,11 @@ export class AnalyticsService {
 
       unified.push({
         questionId: a.questionId,
+        questionPrompt: a.question.prompt,
         isCorrect: a.isCorrect,
         timeSpentSec: a.timeSpentSec,
+        examYear: a.question.examYear ?? null,
+        attemptedAt: a.attempt?.completedAt ?? new Date(),
         topicId: topic.id,
         topicTitle: topic.title,
         grade: subject.grade?.level || 12,
@@ -355,48 +378,59 @@ export class AnalyticsService {
    * National Entrance Examination Readiness Dashboard
    */
   async getReadinessOverview(userId: string): Promise<NationalEntranceReadiness> {
-    const answers = await this.getStudentAnswerTelemetry(userId);
-    const mockAttempts = await prisma.examAttempt.findMany({
-      where: { userId },
-      orderBy: { completedAt: 'desc' },
-      take: 10,
-    });
-
-    const diagnostics = await this.getDiagnosticGaps(userId);
+    const [answers, mockAttempts, assessmentAttempts, savedQuestionsCount, diagnostics] = await Promise.all([
+      this.getStudentAnswerTelemetry(userId),
+      prisma.examAttempt.findMany({
+        where: { userId },
+        orderBy: { completedAt: 'asc' },
+        take: 25,
+        include: { exam: { select: { title: true, year: true, subject: { select: { name: true } } } } },
+      }),
+      prisma.assessmentAttempt.findMany({
+        where: { userId },
+        orderBy: { completedAt: 'asc' },
+        take: 25,
+      }),
+      prisma.savedQuestion.count({ where: { userId } }),
+      this.getDiagnosticGaps(userId),
+    ]);
 
     const totalQuestionsPracticed = answers.length;
     const correctCount = answers.filter((a) => a.isCorrect).length;
+    const incorrectCount = Math.max(0, totalQuestionsPracticed - correctCount);
     const overallAccuracy = totalQuestionsPracticed > 0 ? Math.round((correctCount / totalQuestionsPracticed) * 100) : 0;
 
+    const submittedMocks = mockAttempts.filter((m) => m.mode === 'SIMULATED_EXAM' && m.status === 'SUBMITTED');
     const mockExamAverage =
-      mockAttempts.length > 0
-        ? Math.round(mockAttempts.reduce((acc: number, m: any) => acc + m.percentage, 0) / mockAttempts.length)
+      submittedMocks.length > 0
+        ? Math.round(submittedMocks.reduce((acc: number, m: any) => acc + m.percentage, 0) / submittedMocks.length)
         : totalQuestionsPracticed > 0
         ? overallAccuracy
-        : 74; // Baseline benchmark for initial onboarding preview
+        : 0;
 
     const totalTimeSec = answers.reduce((acc, a) => acc + (a.timeSpentSec || 0), 0);
     const studyTimeMinutes = Math.round(totalTimeSec / 60);
 
-    // Calculate subject readiness
-    const allSubjects = await prisma.subject.findMany();
+    // Calculate subject readiness (prioritizing subjects the learner has practiced, grouped cleanly)
+    const allSubjects = await prisma.subject.findMany({ include: { grade: true } });
     const subjectReadiness: SubjectReadiness[] = [];
 
     for (const sub of allSubjects) {
       const subAnswers = answers.filter((a) => a.subjectId === sub.id);
-      const subDiagnostics = diagnostics.filter((d) => d.subjectId === sub.id);
+      if (totalQuestionsPracticed > 0 && subAnswers.length === 0) continue;
+      if (totalQuestionsPracticed === 0 && sub.grade?.level !== 12) continue;
 
+      const subDiagnostics = diagnostics.filter((d) => d.subjectId === sub.id);
       const attempted = subAnswers.length;
       const subCorrect = subAnswers.filter((a) => a.isCorrect).length;
-      const acc = attempted > 0 ? Math.round((subCorrect / attempted) * 100) : 70; // baseline if unattempted
+      const acc = attempted > 0 ? Math.round((subCorrect / attempted) * 100) : 0;
 
       const confWeak = subDiagnostics.filter((d) => d.classification === 'CONFIRMED_WEAKNESS').length;
       const prereqGaps = subDiagnostics.filter((d) => d.classification === 'PREREQUISITE_KNOWLEDGE_GAP').length;
 
-      // Mastery formula: Accuracy penalized by unaddressed gaps
-      let mastery = acc;
-      if (prereqGaps > 0) mastery = Math.max(30, mastery - prereqGaps * 12);
-      if (confWeak > 0) mastery = Math.max(40, mastery - confWeak * 6);
+      let mastery = attempted > 0 ? acc : 50;
+      if (prereqGaps > 0) mastery = Math.max(25, mastery - prereqGaps * 12);
+      if (confWeak > 0) mastery = Math.max(35, mastery - confWeak * 6);
 
       let band: 'HIGH' | 'MEDIUM' | 'LOW' = 'MEDIUM';
       if (mastery >= 75) band = 'HIGH';
@@ -404,7 +438,7 @@ export class AnalyticsService {
 
       subjectReadiness.push({
         subjectId: sub.id,
-        subjectName: sub.name,
+        subjectName: `${sub.name}${sub.grade ? ` (G${sub.grade.level})` : ''}`,
         colorHex: sub.colorHex || '#2563EB',
         masteryPercentage: Math.min(100, Math.round(mastery)),
         questionsAttempted: attempted,
@@ -415,40 +449,113 @@ export class AnalyticsService {
       });
     }
 
+    // Examination-Year Performance Breakdown
+    const yearMap = new Map<number, { total: number; correct: number }>();
+    for (const ans of answers) {
+      if (!ans.examYear) continue;
+      const prev = yearMap.get(ans.examYear) || { total: 0, correct: 0 };
+      prev.total += 1;
+      if (ans.isCorrect) prev.correct += 1;
+      yearMap.set(ans.examYear, prev);
+    }
+    const examYearPerformance: ExamYearPerformanceItem[] = Array.from(yearMap.entries())
+      .sort(([a], [b]) => b - a)
+      .map(([year, stats]) => ({
+        year,
+        questionsAttempted: stats.total,
+        correctCount: stats.correct,
+        accuracyPercentage: Math.round((stats.correct / stats.total) * 100),
+      }));
+
+    // Repeated Mistakes Breakdown
+    const mistakeMap = new Map<string, RepeatedMistakeItem>();
+    for (const ans of answers) {
+      if (ans.isCorrect) continue;
+      const existing = mistakeMap.get(ans.questionId);
+      if (existing) {
+        existing.wrongCount += 1;
+        if (ans.attemptedAt.toISOString() > existing.lastAttemptedAt) {
+          existing.lastAttemptedAt = ans.attemptedAt.toISOString();
+        }
+      } else {
+        mistakeMap.set(ans.questionId, {
+          questionId: ans.questionId,
+          prompt: ans.questionPrompt,
+          subjectId: ans.subjectId,
+          subjectName: ans.subjectName,
+          topicId: ans.topicId,
+          topicTitle: ans.topicTitle,
+          gradeLevel: ans.grade,
+          wrongCount: 1,
+          lastAttemptedAt: ans.attemptedAt.toISOString(),
+        });
+      }
+    }
+    const repeatedMistakes: RepeatedMistakeItem[] = Array.from(mistakeMap.values())
+      .sort((a, b) => b.wrongCount - a.wrongCount || b.lastAttemptedAt.localeCompare(a.lastAttemptedAt))
+      .slice(0, 15);
+
+    // Improvement Over Time (chronological assessments & exam runs)
+    const improvementTrend: PerformanceTrendPoint[] = [
+      ...assessmentAttempts.map((a) => ({
+        label: a.gradeLevel ? `G${a.gradeLevel} Practice` : 'Topic Practice',
+        date: a.completedAt.toISOString(),
+        mode: 'PRACTICE' as const,
+        accuracyPercentage: a.maxScore > 0 ? Math.round((a.totalScore / a.maxScore) * 100) : 0,
+        score: a.totalScore,
+        maxScore: a.maxScore,
+      })),
+      ...mockAttempts.map((m) => ({
+        label: m.exam?.subject?.name ? `${m.exam.subject.name} ${m.exam.year || ''}`.trim() : 'Exam',
+        date: m.completedAt.toISOString(),
+        mode: (m.mode === 'INTERACTIVE_STUDY' ? 'STUDY' : 'EXAM') as 'STUDY' | 'EXAM',
+        accuracyPercentage: Math.round(m.percentage),
+        score: m.score,
+        maxScore: m.maxScore,
+      })),
+    ]
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .slice(-15);
+
     const confirmedWeaknessesCount = diagnostics.filter((d) => d.classification === 'CONFIRMED_WEAKNESS').length;
     const prerequisiteGapsCount = diagnostics.filter((d) => d.classification === 'PREREQUISITE_KNOWLEDGE_GAP').length;
 
-    // National Entrance Examination Readiness Index (0–100%)
-    // Weighted formula:
-    // 35% Accuracy + 30% Mock Exam Average + 20% Foundational Health (penalized by prereq gaps) + 15% Syllabus Breadth
     const foundationalHealthScore = Math.max(20, 100 - prerequisiteGapsCount * 18 - confirmedWeaknessesCount * 8);
-    const breadthScore = Math.min(100, Math.max(40, totalQuestionsPracticed * 3));
+    const breadthScore = Math.min(100, totalQuestionsPracticed * 3);
+    const weightedScore =
+      totalQuestionsPracticed === 0
+        ? 0
+        : Math.round(
+            overallAccuracy * 0.35 +
+              mockExamAverage * 0.3 +
+              foundationalHealthScore * 0.2 +
+              breadthScore * 0.15
+          );
 
-    const weightedScore = Math.round(
-      overallAccuracy * 0.35 +
-      mockExamAverage * 0.30 +
-      foundationalHealthScore * 0.20 +
-      breadthScore * 0.15
-    );
+    const readinessScore = totalQuestionsPracticed === 0 ? 0 : Math.min(99, Math.max(10, weightedScore));
 
-    const readinessScore = Math.min(99, Math.max(25, weightedScore));
-
-    let readinessLevel = 'Developing Foundation';
+    let readinessLevel = 'Ready to Begin';
     let readinessDescription =
-      'Foundational prerequisite gaps in earlier grade topics must be addressed before advancing to high-yield mock exams.';
+      'Start practicing curriculum topics or past entrance examinations to track mastery, speed, and topic diagnostics.';
 
-    if (readinessScore >= 85) {
-      readinessLevel = 'Top 5% National Placement Projection';
-      readinessDescription =
-        'Exceptional syllabus mastery across Natural and Social sciences with zero critical prerequisite gaps. On track for top university placement (AAU, ASTU, etc.).';
-    } else if (readinessScore >= 70) {
-      readinessLevel = 'University Entrance Assured';
-      readinessDescription =
-        'Strong conceptual foundation with high exam speed. Solidifying 2–3 confirmed topic weaknesses will achieve top-tier placement distinction.';
-    } else if (readinessScore >= 50) {
-      readinessLevel = 'Moderate Competence — Remediation Required';
-      readinessDescription =
-        'Performance fluctuates on senior topics due to unmastered Grade 9–10 prerequisite concepts. Follow the diagnostic action plan below.';
+    if (totalQuestionsPracticed > 0) {
+      if (readinessScore >= 85) {
+        readinessLevel = 'Top 5% National Placement Projection';
+        readinessDescription =
+          'Exceptional syllabus mastery across practiced topics with strong accuracy and low prerequisite risk.';
+      } else if (readinessScore >= 70) {
+        readinessLevel = 'University Entrance Assured';
+        readinessDescription =
+          'Strong conceptual foundation. Reviewing flagged repeated mistakes will further elevate entrance scores.';
+      } else if (readinessScore >= 50) {
+        readinessLevel = 'Developing Competence — Focus on Weak Topics';
+        readinessDescription =
+          'Practice foundational prerequisites and verify step-by-step explanations to stabilize accuracy.';
+      } else {
+        readinessLevel = 'Building Foundation';
+        readinessDescription =
+          'Use Interactive Study mode on past exams and foundational topic drills to strengthen core concepts.';
+      }
     }
 
     return {
@@ -456,13 +563,20 @@ export class AnalyticsService {
       readinessLevel,
       readinessDescription,
       totalQuestionsPracticed,
-      overallAccuracy: overallAccuracy > 0 ? overallAccuracy : 76,
+      correctCount,
+      incorrectCount,
+      overallAccuracy,
       mockExamAverage,
-      studyTimeMinutes: studyTimeMinutes > 0 ? studyTimeMinutes : 45,
-      curriculumCoveragePct: Math.min(100, Math.max(35, Math.round((diagnostics.length / 18) * 100))),
+      studyTimeMinutes,
+      savedQuestionsCount,
+      curriculumCoveragePct:
+        totalQuestionsPracticed === 0 ? 0 : Math.min(100, Math.round((diagnostics.length / 18) * 100)),
       confirmedWeaknessesCount,
       prerequisiteGapsCount,
       subjectReadiness,
+      examYearPerformance,
+      repeatedMistakes,
+      improvementTrend,
     };
   }
 

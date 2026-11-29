@@ -11,8 +11,13 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useThemeStore } from '../../src/store/useThemeStore';
 import { useExamStore } from '../../src/store/useExamStore';
+import { usePracticeStore } from '../../src/store/usePracticeStore';
 import { useAiTutorStore } from '../../src/store/useAiTutorStore';
 import { LessonContentRenderer } from '../../src/components/content/LessonContentRenderer';
+import { DiagramAssetStrip } from '../../src/components/content/DiagramAssetStrip';
+import { formatMathText } from '../../src/utils/mathFormat';
+import { sanitizeExplanation, hasDistinctStepByStep } from '../../src/utils/sanitizeExplanation';
+import { ExamReviewItem } from '../../src/services/api/practiceTypes';
 import { createResultStyles } from './result.styles';
 
 export default function ExamResultScreen() {
@@ -22,10 +27,13 @@ export default function ExamResultScreen() {
 
   const scorecard = useExamStore((state) => state.scorecard);
   const resetExam = useExamStore((state) => state.resetExam);
+  const savedQuestionIds = usePracticeStore((state) => state.savedQuestionIds);
+  const toggleSaveQuestion = usePracticeStore((state) => state.toggleSaveQuestion);
   const setActiveContext = useAiTutorStore((state) => state.setActiveContext);
   const addMessage = useAiTutorStore((state) => state.addMessage);
 
   const [expandedQuestionId, setExpandedQuestionId] = useState<string | null>(null);
+  const [reviewFilter, setReviewFilter] = useState<'all' | 'incorrect' | 'saved'>('all');
 
   if (!scorecard) {
     return (
@@ -66,6 +74,38 @@ export default function ExamResultScreen() {
 
     router.push('/(tabs)/tutor' as any);
   };
+
+  const handleAskItemAiTutor = (item: ExamReviewItem) => {
+    const selectedOption = item.options.find((o) => o.id === item.selectedOptionId);
+    const correctOption = item.options.find((o) => o.id === item.correctOptionId);
+
+    setActiveContext({
+      subject: scorecard.subjectName,
+      chapterTitle: item.topicTitle || scorecard.examTitle,
+      topicTitle: `Q${item.number} Review — ${scorecard.examTitle}`,
+    });
+
+    addMessage({
+      role: 'user',
+      content: [
+        `Please help me understand Question ${item.number} from "${scorecard.examTitle}":`,
+        item.prompt,
+        selectedOption ? `My answer: (${selectedOption.label}) ${selectedOption.text}` : 'I skipped this question.',
+        correctOption ? `Correct answer: (${correctOption.label}) ${correctOption.text}` : '',
+        item.explanation ? `Verified answer key: ${item.explanation}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n\n'),
+    });
+
+    router.push('/(tabs)/tutor' as any);
+  };
+
+  const filteredReviewItems = scorecard.reviewItems.filter((item) => {
+    if (reviewFilter === 'incorrect') return !item.isCorrect;
+    if (reviewFilter === 'saved') return Boolean(savedQuestionIds[item.questionId]);
+    return true;
+  });
 
   const handleDone = () => {
     resetExam();
@@ -199,47 +239,130 @@ export default function ExamResultScreen() {
         )}
 
         {/* Detailed Question Review */}
-        <Text style={[styles.sectionTitle, { marginTop: 24 }]}>Detailed Item Analysis</Text>
-        {scorecard.reviewItems.map((item) => {
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 24, marginBottom: 8 }}>
+          <Text style={styles.sectionTitle}>Detailed Item Analysis</Text>
+          <Text style={{ fontSize: 12, color: theme.colors.textSecondary }}>
+            {filteredReviewItems.length} item{filteredReviewItems.length === 1 ? '' : 's'}
+          </Text>
+        </View>
+
+        <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
+          {(
+            [
+              { key: 'all', label: `All (${scorecard.reviewItems.length})` },
+              { key: 'incorrect', label: `Missed (${incorrectCount})` },
+              { key: 'saved', label: 'Saved' },
+            ] as const
+          ).map((f) => {
+            const active = reviewFilter === f.key;
+            return (
+              <TouchableOpacity
+                key={f.key}
+                onPress={() => setReviewFilter(f.key)}
+                style={{
+                  paddingHorizontal: 12,
+                  paddingVertical: 6,
+                  borderRadius: 999,
+                  backgroundColor: active ? theme.colors.primary : theme.colors.surfaceSubtle,
+                  borderWidth: 1,
+                  borderColor: active ? theme.colors.primary : theme.colors.border,
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 12,
+                    fontWeight: '700',
+                    color: active ? '#FFFFFF' : theme.colors.textSecondary,
+                  }}
+                >
+                  {f.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        {filteredReviewItems.length === 0 ? (
+          <View style={[styles.reviewCard, { alignItems: 'center', paddingVertical: 24 }]}>
+            <Text style={{ color: theme.colors.textSecondary, fontSize: 13 }}>
+              No questions match the "{reviewFilter}" filter.
+            </Text>
+          </View>
+        ) : null}
+
+        {filteredReviewItems.map((item) => {
           const isExpanded = expandedQuestionId === item.questionId;
+          const isSaved = Boolean(savedQuestionIds[item.questionId]);
           const selectedOption = item.options.find((o) => o.id === item.selectedOptionId);
           const correctOption = item.options.find((o) => o.id === item.correctOptionId);
 
           return (
             <View key={item.questionId} style={styles.reviewCard}>
-              <TouchableOpacity
-                style={styles.reviewHeader}
-                onPress={() =>
-                  setExpandedQuestionId(isExpanded ? null : item.questionId)
-                }
-                activeOpacity={0.7}
-              >
-                <Text style={styles.reviewQuestionNumber}>
-                  Question {item.number} ({item.marks} Pts)
-                </Text>
-                <View style={item.isCorrect ? styles.badgeCorrect : styles.badgeIncorrect}>
-                  <Ionicons
-                    name={item.isCorrect ? 'checkmark' : 'close'}
-                    size={14}
-                    color={item.isCorrect ? theme.colors.success : theme.colors.error}
-                  />
-                  <Text style={item.isCorrect ? styles.badgeCorrectText : styles.badgeIncorrectText}>
-                    {item.isCorrect ? 'Correct' : 'Incorrect'}
+              <View style={styles.reviewHeader}>
+                <TouchableOpacity
+                  style={{ flex: 1 }}
+                  onPress={() =>
+                    setExpandedQuestionId(isExpanded ? null : item.questionId)
+                  }
+                  activeOpacity={0.7}
+                >
+                  <Text style={styles.reviewQuestionNumber}>
+                    Question {item.number} ({item.marks} Pts)
                   </Text>
+                  <Text style={{ fontSize: 11, color: theme.colors.textSecondary, marginTop: 2 }}>
+                    {item.topicTitle}
+                  </Text>
+                </TouchableOpacity>
+
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <TouchableOpacity
+                    onPress={() => toggleSaveQuestion(item.questionId, scorecard.examId)}
+                    style={{
+                      padding: 6,
+                      borderRadius: 999,
+                      backgroundColor: isSaved ? theme.colors.primary + '15' : theme.colors.surfaceSubtle,
+                    }}
+                    accessibilityLabel={isSaved ? 'Remove saved question' : 'Save question for revision'}
+                  >
+                    <Ionicons
+                      name={isSaved ? 'bookmark' : 'bookmark-outline'}
+                      size={16}
+                      color={isSaved ? theme.colors.primary : theme.colors.textSecondary}
+                    />
+                  </TouchableOpacity>
+
+                  <View style={item.isCorrect ? styles.badgeCorrect : styles.badgeIncorrect}>
+                    <Ionicons
+                      name={item.isCorrect ? 'checkmark' : 'close'}
+                      size={14}
+                      color={item.isCorrect ? theme.colors.success : theme.colors.error}
+                    />
+                    <Text style={item.isCorrect ? styles.badgeCorrectText : styles.badgeIncorrectText}>
+                      {item.isCorrect ? 'Correct' : 'Incorrect'}
+                    </Text>
+                  </View>
                 </View>
-              </TouchableOpacity>
+              </View>
 
               {/* Question Prompt */}
-              <LessonContentRenderer content={item.prompt} theme={theme} />
+              <LessonContentRenderer content={formatMathText(item.prompt)} theme={theme} />
+              <DiagramAssetStrip
+                assets={item.diagramAssetsJson}
+                fallbackImageUrl={item.imageUrl}
+                roleFilter="question"
+                theme={theme}
+              />
 
-              {/* Source Document Citation & MoE Objective */}
-              {item.sourceDocument && (
-                <View style={{ marginTop: 8, padding: 6, backgroundColor: theme.colors.surfaceSubtle, borderRadius: 6 }}>
-                  <Text style={{ fontSize: 11, color: theme.colors.textSecondary }}>
-                    📜 <Text style={{ fontWeight: '600' }}>Original Source:</Text> {item.sourceDocument}
-                  </Text>
+              {/* Textbook & Objective References */}
+              {(item.textbookReference || item.learningObjective) && (
+                <View style={{ marginTop: 8, padding: 8, backgroundColor: theme.colors.surfaceSubtle, borderRadius: 8, gap: 3 }}>
+                  {item.textbookReference && (
+                    <Text style={{ fontSize: 11, color: theme.colors.textSecondary }}>
+                      📖 <Text style={{ fontWeight: '600' }}>Textbook Reference:</Text> {item.textbookReference}
+                    </Text>
+                  )}
                   {item.learningObjective && (
-                    <Text style={{ fontSize: 11, color: theme.colors.primary, marginTop: 2 }}>
+                    <Text style={{ fontSize: 11, color: theme.colors.primary }}>
                       🎯 <Text style={{ fontWeight: '600' }}>MoE Objective:</Text> {item.learningObjective}
                     </Text>
                   )}
@@ -257,7 +380,7 @@ export default function ExamResultScreen() {
                     }}
                   >
                     {selectedOption
-                      ? `(${selectedOption.label}) ${selectedOption.text}`
+                      ? `(${selectedOption.label}) ${formatMathText(selectedOption.text)}`
                       : 'None (Skipped)'}
                   </Text>
                 </Text>
@@ -266,34 +389,83 @@ export default function ExamResultScreen() {
                   <Text style={{ ...styles.statLabel, color: theme.colors.success }}>
                     Correct Answer:{' '}
                     <Text style={{ fontWeight: '700' }}>
-                      ({correctOption.label}) {correctOption.text}
+                      ({correctOption.label}) {formatMathText(correctOption.text)}
                     </Text>
                   </Text>
                 )}
               </View>
 
-              {/* Step-by-Step Explanation Drawer */}
-              {isExpanded && item.explanation && (
-                <View style={styles.explanationDrawer}>
-                  <Text style={styles.explanationLabel}>Step-by-Step Mathematical Derivation:</Text>
-                  <LessonContentRenderer content={item.explanation} theme={theme} />
-                </View>
-              )}
+              {/* Verified Explanation & Step-by-Step Drawer */}
+              {isExpanded && (item.explanation || item.stepByStepExplanation || item.simplifiedExplanation) && (() => {
+                const cleanExp = sanitizeExplanation(item.explanation);
+                const cleanStep = sanitizeExplanation(item.stepByStepExplanation);
+                const showStep = hasDistinctStepByStep(cleanStep, cleanExp);
+                const cleanSimple = sanitizeExplanation(item.simplifiedExplanation);
 
-              {/* Toggle Explanation Button */}
-              <TouchableOpacity
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 8 }}
-                onPress={() => setExpandedQuestionId(isExpanded ? null : item.questionId)}
-              >
-                <Text style={{ color: theme.colors.primary, fontWeight: '600', fontSize: 13 }}>
-                  {isExpanded ? 'Hide Derivation' : 'Show Full Derivation'}
-                </Text>
-                <Ionicons
-                  name={isExpanded ? 'chevron-up' : 'chevron-down'}
-                  size={14}
-                  color={theme.colors.primary}
-                />
-              </TouchableOpacity>
+                return (
+                  <View style={styles.explanationDrawer}>
+                    {cleanExp ? (
+                      <>
+                        <Text style={styles.explanationLabel}>
+                          Verified Explanation:
+                        </Text>
+                        <LessonContentRenderer content={formatMathText(cleanExp)} theme={theme} />
+                      </>
+                    ) : null}
+
+                    <DiagramAssetStrip
+                      assets={item.diagramAssetsJson}
+                      roleFilter="explanation"
+                      theme={theme}
+                    />
+
+                    {showStep ? (
+                      <View style={{ marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: theme.colors.border }}>
+                        <Text style={[styles.explanationLabel, { marginBottom: 4 }]}>
+                          Step-by-Step Working:
+                        </Text>
+                        <LessonContentRenderer content={formatMathText(cleanStep)} theme={theme} />
+                      </View>
+                    ) : null}
+
+                    {cleanSimple ? (
+                      <View style={{ marginTop: 10, padding: 10, backgroundColor: theme.colors.primary + '0F', borderRadius: 8 }}>
+                        <Text style={[styles.explanationLabel, { color: theme.colors.primary, marginBottom: 4 }]}>
+                          Simplified Breakdown:
+                        </Text>
+                        <LessonContentRenderer content={formatMathText(cleanSimple)} theme={theme} />
+                      </View>
+                    ) : null}
+                  </View>
+                );
+              })()}
+
+              {/* Actions Row */}
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 }}>
+                <TouchableOpacity
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
+                  onPress={() => setExpandedQuestionId(isExpanded ? null : item.questionId)}
+                >
+                  <Text style={{ color: theme.colors.primary, fontWeight: '600', fontSize: 13 }}>
+                    {isExpanded ? 'Hide Explanation' : 'Show Full Explanation'}
+                  </Text>
+                  <Ionicons
+                    name={isExpanded ? 'chevron-up' : 'chevron-down'}
+                    size={14}
+                    color={theme.colors.primary}
+                  />
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  onPress={() => handleAskItemAiTutor(item)}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4, paddingHorizontal: 8, borderRadius: 6, backgroundColor: theme.colors.primary + '12' }}
+                >
+                  <Ionicons name="sparkles-outline" size={14} color={theme.colors.primary} />
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: theme.colors.primary }}>
+                    Ask AI Tutor
+                  </Text>
+                </TouchableOpacity>
+              </View>
             </View>
           );
         })}

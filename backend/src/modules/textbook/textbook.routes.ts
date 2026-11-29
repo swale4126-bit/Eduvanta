@@ -13,6 +13,9 @@ router.get('/subject/:subjectId', optionalAuthenticate, (req, res, next) => text
 // Get textbook by Textbook ID
 router.get('/:textbookId', optionalAuthenticate, (req, res, next) => textbookController.getTextbookById(req, res, next));
 
+// Embedded In-App PDF Viewer HTML endpoint
+router.get('/:id/viewer', (req, res, next) => textbookController.renderViewer(req, res, next));
+
 // Stream PDF with HTTP Range support
 router.get('/:id/pdf', (req, res, next) => textbookController.streamPdf(req, res, next));
 router.get('/:id/pdf/:filename', (req, res, next) => textbookController.streamPdf(req, res, next));

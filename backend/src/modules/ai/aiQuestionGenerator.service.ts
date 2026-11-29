@@ -6,6 +6,7 @@ import { env } from '../../config/env.js';
 import { prisma } from '../../config/prisma.js';
 import {
   DifficultyLevel,
+  PracticeStyleLevel,
   QuestionSourceType,
   ContentApprovalStatus,
   StreamType,
@@ -15,6 +16,7 @@ export interface GenerateQuestionsRequest {
   topicId: string;
   count?: number;
   difficulty?: DifficultyLevel;
+  practiceLevel?: PracticeStyleLevel;
   autoApprove?: boolean;
   reviewerName?: string;
 }
@@ -22,9 +24,12 @@ export interface GenerateQuestionsRequest {
 export interface GeneratedQuestionItem {
   prompt: string;
   difficulty: DifficultyLevel;
+  practiceLevel?: PracticeStyleLevel;
   learningObjective: string;
   sourceReference: string;
   explanation: string;
+  stepByStepExplanation?: string;
+  textbookReference?: string;
   options: {
     label: string;
     text: string;
@@ -51,7 +56,7 @@ export class AiQuestionGeneratorService {
    * using both textbook competencies and historical entrance exam patterns.
    */
   async generateQuestionsForTopic(req: GenerateQuestionsRequest) {
-    const { topicId, count = 3, difficulty, autoApprove = false, reviewerName } = req;
+    const { topicId, count = 3, difficulty, practiceLevel, autoApprove = false, reviewerName } = req;
 
     // 1. Fetch comprehensive curriculum context
     const topic = await prisma.topic.findUnique({
@@ -138,12 +143,26 @@ export class AiQuestionGeneratorService {
     const savedQuestions = [];
 
     for (const item of generatedItems) {
+      const resolvedPracticeLevel =
+        practiceLevel ||
+        item.practiceLevel ||
+        (item.difficulty === DifficultyLevel.EASY
+          ? PracticeStyleLevel.FOUNDATION
+          : item.difficulty === DifficultyLevel.HARD
+          ? PracticeStyleLevel.ENTRANCE_STYLE
+          : PracticeStyleLevel.APPLICATION);
+
       const created = await prisma.question.create({
         data: {
           topicId: topic.id,
           prompt: item.prompt,
           difficulty: item.difficulty,
+          practiceLevel: resolvedPracticeLevel,
           explanation: item.explanation,
+          stepByStepExplanation: item.stepByStepExplanation || item.explanation,
+          textbookReference:
+            item.textbookReference ||
+            `Ethiopian MoE Grade ${grade.level} ${subject.name} • ${chapter.title}`,
           learningObjective: item.learningObjective,
           sourceType: QuestionSourceType.AI_GENERATED,
           approvalStatus,

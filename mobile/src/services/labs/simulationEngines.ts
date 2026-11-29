@@ -295,3 +295,176 @@ export function computeMarketEquilibrium(params: MarketEquilibriumParams): Marke
       'Imposing a binding price ceiling below market equilibrium prevents price from rationing scarce goods, creating an unavoidable market shortage where quantity demanded exceeds supply.',
   };
 }
+
+// ==========================================
+// 6. Conservation of Mass & Precipitation Engine (Chemistry Grade 9/10)
+// ==========================================
+
+export interface ReactionMassParams {
+  hclVolumeMl: number; // e.g. 20 mL
+  agNo3VolumeMl: number; // e.g. 10 mL
+  isStoppered: boolean; // Closed vs Open system
+  hasMixed: boolean;
+}
+
+export interface ReactionMassResult {
+  initialMassGrams: number;
+  finalMassGrams: number;
+  precipitateGrams: number;
+  precipitateColor: string;
+  isPrecipitateFormed: boolean;
+  isMassConserved: boolean;
+  chemicalEquation: string;
+  formulaCitation: string;
+  scientificInsight: string;
+}
+
+export function computeReactionMass(params: ReactionMassParams): ReactionMassResult {
+  const { hclVolumeMl, agNo3VolumeMl, isStoppered, hasMixed } = params;
+
+  // Base equipment mass: Flask (100.00g) + Stopper (2.50g) + Chemicals (1.02-1.05 g/mL)
+  const flaskMass = 120.0;
+  const stopperMass = isStoppered ? 2.5 : 0.0;
+  const hclMass = hclVolumeMl * 1.02;
+  const agNo3Mass = agNo3VolumeMl * 1.05;
+  const initialMass = flaskMass + stopperMass + hclMass + agNo3Mass;
+
+  // Stoichiometry: AgNO3 + HCl -> AgCl(s) + HNO3
+  const molesAgNo3 = 0.1 * (agNo3VolumeMl / 1000);
+  const molesHcl = 0.1 * (hclVolumeMl / 1000);
+  const limitingMoles = Math.min(molesAgNo3, molesHcl);
+  const molarMassAgCl = 143.32; // g/mol
+  const precipitateGrams = hasMixed ? limitingMoles * molarMassAgCl : 0;
+
+  // Mass conservation: strictly equal in closed system; unsealed may experience slight evaporation loss
+  const finalMass = hasMixed
+    ? isStoppered
+      ? initialMass
+      : initialMass - 0.04
+    : initialMass;
+
+  return {
+    initialMassGrams: parseFloat(initialMass.toFixed(2)),
+    finalMassGrams: parseFloat(finalMass.toFixed(2)),
+    precipitateGrams: parseFloat(precipitateGrams.toFixed(3)),
+    precipitateColor: '#FFFFFF',
+    isPrecipitateFormed: hasMixed,
+    isMassConserved: Math.abs(finalMass - initialMass) < 0.01,
+    chemicalEquation: 'AgNO₃(aq) + HCl(aq) → AgCl(s)↓ + HNO₃(aq)',
+    formulaCitation: '\\sum m_{\\text{reactants}} = \\sum m_{\\text{products}}',
+    scientificInsight:
+      'In a closed system with a tight stopper, no matter can enter or escape. The mass before and after mixing remains exactly identical (142.50 g), experimentally verifying Lavoisier’s Law of Conservation of Mass.',
+  };
+}
+
+// ==========================================
+// 7. Compound Light Microscope & Cell Biology Engine (Biology Grade 9/10)
+// ==========================================
+
+export interface MicroscopeParams {
+  specimen: 'ONION_EPIDERMIS' | 'HUMAN_CHEEK' | 'AMOEBA_PROTEUS' | 'LEAF_STOMA';
+  objectiveMagnification: 4 | 10 | 40 | 100;
+  focusLevel: number; // 0 to 100 (50 is optimum focus)
+  stain: 'NONE' | 'IODINE' | 'METHYLENE_BLUE';
+}
+
+export interface MicroscopeResult {
+  totalMagnification: number;
+  fieldOfViewMm: number;
+  imageSharpnessPercent: number;
+  visibleStructures: string[];
+  contrastRating: 'Poor (Add Stain)' | 'Optimal Contrast' | 'Overstained';
+  specimenDescription: string;
+  scientificInsight: string;
+}
+
+export function computeMicroscopeView(params: MicroscopeParams): MicroscopeResult {
+  const { specimen, objectiveMagnification, focusLevel, stain } = params;
+
+  const eyepieceMag = 10;
+  const totalMagnification = eyepieceMag * objectiveMagnification;
+  const fieldOfViewMm = parseFloat((18 / totalMagnification).toFixed(3));
+
+  const focusDelta = Math.abs(focusLevel - 50);
+  const sharpness = Math.max(5, Math.round(100 - focusDelta * 2.5));
+
+  let visibleStructures: string[] = [];
+  let contrastRating: 'Poor (Add Stain)' | 'Optimal Contrast' | 'Overstained' = 'Optimal Contrast';
+
+  if (specimen === 'ONION_EPIDERMIS') {
+    visibleStructures =
+      stain === 'NONE'
+        ? ['Faint cell outline', 'Cell wall']
+        : ['Rigid cellulose cell wall', 'Stained nucleus', 'Large central vacuole', 'Cytoplasm'];
+    if (stain === 'NONE') contrastRating = 'Poor (Add Stain)';
+  } else if (specimen === 'HUMAN_CHEEK') {
+    visibleStructures =
+      stain === 'NONE'
+        ? ['Faint plasma membrane']
+        : ['Flexible plasma membrane', 'Prominent dark nucleus', 'Granular cytoplasm'];
+    if (stain === 'NONE') contrastRating = 'Poor (Add Stain)';
+  } else if (specimen === 'LEAF_STOMA') {
+    visibleStructures = ['Paired guard cells', 'Stomatal pore', 'Epidermal cells', 'Chloroplasts'];
+  } else {
+    visibleStructures = ['Pseudopodia (False feet)', 'Contractile vacuole', 'Food vacuole', 'Nucleus'];
+  }
+
+  return {
+    totalMagnification,
+    fieldOfViewMm,
+    imageSharpnessPercent: sharpness,
+    visibleStructures,
+    contrastRating,
+    specimenDescription:
+      specimen === 'ONION_EPIDERMIS'
+        ? 'Plant cell tissue: Rectangular cells packed in regular brick-like patterns with distinct cell walls.'
+        : specimen === 'HUMAN_CHEEK'
+        ? 'Animal cell tissue: Irregularly shaped, rounded squamous epithelial cells lacking cell walls.'
+        : specimen === 'LEAF_STOMA'
+        ? 'Plant leaf epidermis: Kidney-shaped guard cells regulating gas exchange through stomata pores.'
+        : 'Single-celled eukaryotic amoeba showing dynamic pseudopodia locomotion.',
+    scientificInsight:
+      'Plant cells feature a rigid cellulose cell wall and large central vacuole, whereas animal cells possess only a thin, flexible plasma membrane. Applying iodine or methylene blue stain enhances the contrast of the cell nucleus.',
+  };
+}
+
+// ==========================================
+// 8. Vernier Caliper & Precision Measurement Engine (Physics Grade 9)
+// ==========================================
+
+export interface VernierParams {
+  targetObject: 'CYLINDER_DIAMETER' | 'STEEL_SPHERE' | 'INTERNAL_TUBE' | 'BEAKER_DEPTH';
+  measuredValueMm: number; // 0 to 150 mm
+}
+
+export interface VernierResult {
+  mainScaleMm: number;
+  vernierCoincidenceIndex: number;
+  vernierReadingMm: number;
+  totalReadingMm: number;
+  leastCountMm: number;
+  formulaCitation: string;
+  scientificInsight: string;
+}
+
+export function computeVernierCaliper(params: VernierParams): VernierResult {
+  const { measuredValueMm } = params;
+  const leastCountMm = 0.1; // Standard school caliper: 0.1 mm precision
+
+  const mainScaleMm = Math.floor(measuredValueMm);
+  const fractional = measuredValueMm - mainScaleMm;
+  const vernierCoincidenceIndex = Math.round(fractional / leastCountMm);
+  const vernierReadingMm = vernierCoincidenceIndex * leastCountMm;
+  const totalReadingMm = mainScaleMm + vernierReadingMm;
+
+  return {
+    mainScaleMm,
+    vernierCoincidenceIndex,
+    vernierReadingMm: parseFloat(vernierReadingMm.toFixed(2)),
+    totalReadingMm: parseFloat(totalReadingMm.toFixed(2)),
+    leastCountMm,
+    formulaCitation: '\\text{Total Reading} = \\text{MSR} + (\\text{VCR} \\times \\text{Least Count})',
+    scientificInsight:
+      'A Vernier Caliper combines a fixed main scale with a sliding vernier scale to subdivide 1 mm increments into 0.1 mm precision, eliminating human parallax estimation errors.',
+  };
+}

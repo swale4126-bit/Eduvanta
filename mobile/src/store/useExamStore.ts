@@ -1,16 +1,21 @@
-// Zustand Store for Ethiopian National Mock Exam Simulator
+// Zustand Store for Ethiopian National Past Exams & Timed Simulator
 
 import { create } from 'zustand';
-import { ExamBooklet, ExamScorecard, EvaluationResult } from '../services/api/practiceApi';
+import {
+  EvaluationResult,
+  ExamBooklet,
+  ExamScorecard,
+} from '../services/api/practiceApi';
 
 export type ExamRunnerMode = 'study' | 'timed';
 
 interface ExamState {
   activeExam: ExamBooklet | null;
   examMode: ExamRunnerMode;
+  studyAttemptId: string | null;
   currentQuestionIndex: number;
   answers: Record<string, string>; // questionId -> selectedOptionId
-  revealedQuestions: Record<string, EvaluationResult>; // questionId -> EvaluationResult (study mode)
+  revealedQuestions: Record<string, EvaluationResult>;
   flaggedQuestionIds: string[];
   timeRemainingSec: number;
   totalTimeSpentSec: number;
@@ -20,6 +25,7 @@ interface ExamState {
   // Actions
   initializeExam: (booklet: ExamBooklet, mode?: ExamRunnerMode) => void;
   setExamMode: (mode: ExamRunnerMode) => void;
+  setStudyAttemptId: (attemptId: string | null) => void;
   selectOption: (questionId: string, optionId: string) => void;
   revealQuestionAnswer: (questionId: string, evaluation: EvaluationResult) => void;
   toggleFlag: (questionId: string) => void;
@@ -35,6 +41,7 @@ interface ExamState {
 export const useExamStore = create<ExamState>((set) => ({
   activeExam: null,
   examMode: 'timed',
+  studyAttemptId: null,
   currentQuestionIndex: 0,
   answers: {},
   revealedQuestions: {},
@@ -48,6 +55,7 @@ export const useExamStore = create<ExamState>((set) => ({
     set({
       activeExam: booklet,
       examMode: mode,
+      studyAttemptId: null,
       currentQuestionIndex: 0,
       answers: {},
       revealedQuestions: {},
@@ -59,6 +67,7 @@ export const useExamStore = create<ExamState>((set) => ({
     }),
 
   setExamMode: (mode: ExamRunnerMode) => set({ examMode: mode }),
+  setStudyAttemptId: (attemptId: string | null) => set({ studyAttemptId: attemptId }),
 
   selectOption: (questionId: string, optionId: string) =>
     set((state) => ({
@@ -107,6 +116,9 @@ export const useExamStore = create<ExamState>((set) => ({
 
   tickTimer: () =>
     set((state) => {
+      if (state.examMode === 'study') {
+        return { totalTimeSpentSec: state.totalTimeSpentSec + 1 };
+      }
       if (state.timeRemainingSec <= 0) return state;
       return {
         timeRemainingSec: state.timeRemainingSec - 1,
@@ -122,6 +134,7 @@ export const useExamStore = create<ExamState>((set) => ({
     set({
       activeExam: null,
       examMode: 'timed',
+      studyAttemptId: null,
       currentQuestionIndex: 0,
       answers: {},
       revealedQuestions: {},

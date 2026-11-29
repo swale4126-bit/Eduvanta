@@ -46,6 +46,7 @@ export interface TextbookDetails {
   title: string;
   gradeLevel: number;
   totalPages: number;
+  frontMatterPages?: number;
   fileSizeBytes: number;
   editionYear: string;
   tableOfContents: TableOfContentsUnit[];

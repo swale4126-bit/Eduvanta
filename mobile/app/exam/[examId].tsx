@@ -13,6 +13,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useThemeStore } from '../../src/store/useThemeStore';
 import { practiceApi, ExamSummary } from '../../src/services/api/practiceApi';
+import { useOfflinePracticeStore } from '../../src/store/useOfflinePracticeStore';
 import { useExamStore } from '../../src/store/useExamStore';
 import { createExamIdStyles } from './[examId].styles';
 
@@ -21,6 +22,8 @@ export default function ExamDetailsScreen() {
   const { examId, initialMode } = useLocalSearchParams<{ examId: string; initialMode?: 'study' | 'timed' }>();
   const { theme } = useThemeStore();
   const styles = useMemo(() => createExamIdStyles(theme), [theme]);
+  const [downloadingOffline, setDownloadingOffline] = useState(false);
+  const isOfflineCached = useOfflinePracticeStore((s) => Boolean(examId && s.examPacks[examId]));
 
   const [exam, setExam] = useState<ExamSummary | null>(null);
   const [loading, setLoading] = useState(true);
@@ -42,12 +45,32 @@ export default function ExamDetailsScreen() {
     fetchExam();
   }, [examId]);
 
+  const handleDownloadOffline = async () => {
+    if (!exam || downloadingOffline) return;
+    setDownloadingOffline(true);
+    try {
+      const pack = await practiceApi.downloadExamPack(exam.id);
+      Alert.alert(
+        'Offline Exam Saved',
+        `"${exam.title}" (${pack.questions.length} Qs + verified solutions & diagrams) is cached on your device.`
+      );
+    } catch {
+      Alert.alert('Download Failed', 'Check your network connection and try again.');
+    } finally {
+      setDownloadingOffline(false);
+    }
+  };
+
   const handleStartWithMode = async (mode: 'study' | 'timed') => {
     if (!exam) return;
+    if (mode === 'study') {
+      router.push(`/exam/study/${exam.id}` as any);
+      return;
+    }
     setStarting(true);
     try {
       const booklet = await practiceApi.startExam(exam.id);
-      initializeExam(booklet, mode);
+      initializeExam(booklet, 'timed');
       router.push('/exam/session' as any);
     } catch (err) {
       console.error('Error starting examination:', err);
@@ -136,35 +159,69 @@ export default function ExamDetailsScreen() {
             </View>
           </View>
 
-          {/* Archived Document Provenance & Direct PDF Readers */}
-          {(exam?.originalPdfUrl || exam?.answerPdfUrl) && (
-            <View style={styles.documentsRow}>
-              {exam.originalPdfUrl && (
-                <TouchableOpacity
-                  style={[styles.docBadge, { borderColor: theme.colors.primary, borderWidth: 1 }]}
-                  onPress={() => router.push(`/textbook/${exam.id}?examId=${exam.id}&type=paper` as any)}
-                  activeOpacity={0.7}
-                >
-                  <Ionicons name="document-text-outline" size={16} color={theme.colors.primary} />
-                  <Text style={[styles.docBadgeText, { color: theme.colors.primary, fontWeight: '700' }]} numberOfLines={1}>
-                    Read Original Question Paper PDF →
-                  </Text>
-                </TouchableOpacity>
-              )}
-              {exam.answerPdfUrl && (
-                <TouchableOpacity
-                  style={[styles.docBadge, { borderColor: theme.colors.success, borderWidth: 1 }]}
-                  onPress={() => router.push(`/textbook/${exam.id}?examId=${exam.id}&type=solution` as any)}
-                  activeOpacity={0.7}
-                >
-                  <Ionicons name="checkmark-done-circle-outline" size={16} color={theme.colors.success} />
-                  <Text style={[styles.docBadgeText, { color: theme.colors.success, fontWeight: '700' }]} numberOfLines={1}>
-                    Read Official Verified Solution Booklet PDF →
-                  </Text>
-                </TouchableOpacity>
-              )}
-            </View>
-          )}
+          {/* Offline Download & Optional Archived Reference PDFs */}
+          <View style={styles.documentsRow}>
+            <TouchableOpacity
+              style={[
+                styles.docBadge,
+                {
+                  borderColor: isOfflineCached ? theme.colors.success : theme.colors.primary,
+                  borderWidth: 1,
+                },
+              ]}
+              onPress={handleDownloadOffline}
+              disabled={downloadingOffline}
+              activeOpacity={0.7}
+            >
+              <Ionicons
+                name={isOfflineCached ? 'cloud-done-outline' : 'cloud-download-outline'}
+                size={16}
+                color={isOfflineCached ? theme.colors.success : theme.colors.primary}
+              />
+              <Text
+                style={[
+                  styles.docBadgeText,
+                  {
+                    color: isOfflineCached ? theme.colors.success : theme.colors.primary,
+                    fontWeight: '700',
+                  },
+                ]}
+                numberOfLines={1}
+              >
+                {downloadingOffline
+                  ? 'Downloading Offline Pack…'
+                  : isOfflineCached
+                  ? 'Saved for Offline Study & Exam ✓'
+                  : 'Download Exam Pack Offline'}
+              </Text>
+            </TouchableOpacity>
+
+            {exam?.originalPdfUrl && (
+              <TouchableOpacity
+                style={[styles.docBadge, { borderColor: theme.colors.border, borderWidth: 1 }]}
+                onPress={() => router.push(`/textbook/${exam.id}?examId=${exam.id}&type=paper` as any)}
+                activeOpacity={0.7}
+              >
+                <Ionicons name="document-text-outline" size={16} color={theme.colors.textSecondary} />
+                <Text style={[styles.docBadgeText, { color: theme.colors.textSecondary, fontWeight: '600' }]} numberOfLines={1}>
+                  Optional: Original Question Paper PDF →
+                </Text>
+              </TouchableOpacity>
+            )}
+
+            {exam?.answerPdfUrl && (
+              <TouchableOpacity
+                style={[styles.docBadge, { borderColor: theme.colors.success, borderWidth: 1 }]}
+                onPress={() => router.push(`/textbook/${exam.id}?examId=${exam.id}&type=solution` as any)}
+                activeOpacity={0.7}
+              >
+                <Ionicons name="checkmark-done-circle-outline" size={16} color={theme.colors.success} />
+                <Text style={[styles.docBadgeText, { color: theme.colors.success, fontWeight: '600' }]} numberOfLines={1}>
+                  Optional: Verified Solution Booklet PDF →
+                </Text>
+              </TouchableOpacity>
+            )}
+          </View>
         </View>
 
         {/* Instructions */}
@@ -218,28 +275,32 @@ export default function ExamDetailsScreen() {
       <View style={styles.ctaContainer}>
         {isPastExam && (
           <TouchableOpacity
-            style={styles.studyButton}
+            style={styles.startButton}
             onPress={() => handleStartWithMode('study')}
             disabled={starting}
             activeOpacity={0.8}
           >
-            <Ionicons name="book-outline" size={20} color={theme.colors.secondary} />
-            <Text style={styles.studyButtonText}>Interactive Study (Submit to Check)</Text>
+            <Ionicons name="book-outline" size={20} color="#FFFFFF" />
+            <Text style={styles.startButtonText}>Interactive Study (Scroll & Check Answers)</Text>
           </TouchableOpacity>
         )}
 
         <TouchableOpacity
-          style={styles.startButton}
+          style={isPastExam ? styles.studyButton : styles.startButton}
           onPress={() => handleStartWithMode('timed')}
           disabled={starting}
           activeOpacity={0.8}
         >
           {starting ? (
-            <ActivityIndicator color="#FFFFFF" size="small" />
+            <ActivityIndicator color={isPastExam ? theme.colors.secondary : '#FFFFFF'} size="small" />
           ) : (
             <>
-              <Ionicons name="play-circle-outline" size={22} color="#FFFFFF" />
-              <Text style={styles.startButtonText}>
+              <Ionicons
+                name="play-circle-outline"
+                size={22}
+                color={isPastExam ? theme.colors.secondary : '#FFFFFF'}
+              />
+              <Text style={isPastExam ? styles.studyButtonText : styles.startButtonText}>
                 {isPastExam ? 'Simulate Timed Exam' : 'Begin Examination'}
               </Text>
             </>

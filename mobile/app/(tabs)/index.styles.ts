@@ -200,7 +200,8 @@ export const createHomeScreenStyles = (theme: Theme) =>
     subjectGrid: {
       flexDirection: 'row',
       flexWrap: 'wrap',
-      gap: 12,
+      justifyContent: 'space-between',
+      rowGap: 14,
     },
     subjectCardCol: {
       width: '48%',

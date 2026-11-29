@@ -1,10 +1,13 @@
 // Root Application Layout — Module 2: Navigation Foundation
 
-import React from 'react';
+import React, { useEffect } from 'react';
+import { AppState } from 'react-native';
 import { Stack } from 'expo-router';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useThemeStore } from '../src/store/useThemeStore';
+import { practiceApi } from '../src/services/api/practiceApi';
+import { getToken } from '../src/services/storage/tokenStorage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -18,6 +21,27 @@ const queryClient = new QueryClient({
 
 export default function RootLayout() {
   const { theme } = useThemeStore();
+
+  useEffect(() => {
+    const attemptSync = async () => {
+      try {
+        const token = await getToken();
+        if (token) {
+          await practiceApi.flushPendingSync();
+        }
+      } catch {
+        // Offline or unreachable — pending queue remains safely queued
+      }
+    };
+
+    void attemptSync();
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        void attemptSync();
+      }
+    });
+    return () => sub.remove();
+  }, []);
 
   return (
     <SafeAreaProvider>

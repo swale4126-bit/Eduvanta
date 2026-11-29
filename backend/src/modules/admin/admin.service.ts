@@ -11,6 +11,7 @@ import {
   StreamType,
 } from '@prisma/client';
 import { aiQuestionGeneratorService, GenerateQuestionsRequest } from '../ai/aiQuestionGenerator.service.js';
+import { examExtractorService } from './examExtractor.service.js';
 
 export interface PendingQuestionFilters {
   status?: ContentApprovalStatus;
@@ -67,22 +68,31 @@ export class AdminService {
       if (!fs.existsSync(dir)) return [];
       const files = fs.readdirSync(dir);
 
-      const questionPapers = files.filter((f) => f.includes('Question-Paper'));
-      const answerKeys = files.filter((f) => f.includes('Answer-Key'));
+      const questionPapers = files.filter((f) => f.includes('Question-Paper') && f.endsWith('.pdf'));
+      const answerKeys = files.filter((f) => f.includes('Answer-Key') && f.endsWith('.pdf'));
 
+      const normalizePairKey = (filename: string) =>
+        filename
+          .replace(/_Question-Paper.*$/i, '')
+          .replace(/_Answer-Key.*$/i, '')
+          .replace(/_Natural_Stream|_Social_Stream|-Natural-Stream|-Social-Stream|Natural_Stream|Social-Stream/gi, '')
+          .replace(/[-_]+/g, '-')
+          .toLowerCase();
+
+      const akByKey = new Map(answerKeys.map((ak) => [normalizePairKey(ak), ak]));
       const results: ExamFileScanResult[] = [];
 
       for (const qp of questionPapers) {
-        // Example: Grade-12-Physics_2016-EC-Round-1_Entrance-Exam_Question-Paper.pdf
         const matchYear = qp.match(/201[4-8]/);
         const year = matchYear ? parseInt(matchYear[0], 10) : 2016;
 
         const subjectMatch = qp.match(/Grade-12-([A-Za-z]+)/);
         const subjectName = subjectMatch ? subjectMatch[1] : 'Unknown';
 
-        // Find corresponding answer key
-        const baseKey = qp.replace('Question-Paper', '').replace('.pdf', '');
-        const matchingAk = answerKeys.find((ak) => ak.includes(subjectName) && ak.includes(String(year)));
+        const key = normalizePairKey(qp);
+        const matchingAk =
+          akByKey.get(key) ||
+          answerKeys.find((ak) => ak.includes(subjectName) && ak.includes(String(year)));
 
         results.push({
           year,
@@ -332,6 +342,38 @@ export class AdminService {
    */
   async batchRejectQuestions(questionIds: string[], reviewerName: string, reason?: string) {
     return aiQuestionGeneratorService.batchRejectQuestions(questionIds, reviewerName, reason);
+  }
+
+  /**
+   * Trigger hybrid PDF extraction & Answer Key alignment for a Past National Exam (§4)
+   */
+  async extractExamPaper(examIdOrCode: string) {
+    return examExtractorService.extractAndAlignExam(examIdOrCode);
+  }
+
+  /**
+   * Retrieve extraction status and flagged question queue for Past National Exams
+   */
+  async getExamExtractionStatus() {
+    const exams = await prisma.exam.findMany({
+      where: { examType: ExamType.PAST_NATIONAL_EXAM },
+      orderBy: [{ year: 'desc' }, { code: 'asc' }],
+      select: {
+        id: true,
+        code: true,
+        title: true,
+        year: true,
+        roundLabel: true,
+        stream: true,
+        extractionStatus: true,
+        totalOriginalQuestions: true,
+        verifiedCount: true,
+        flaggedCount: true,
+        packVersion: true,
+        _count: { select: { examQuestions: true } },
+      },
+    });
+    return exams;
   }
 }
 

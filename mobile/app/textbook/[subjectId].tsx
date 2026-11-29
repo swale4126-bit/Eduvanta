@@ -12,8 +12,11 @@ import {
   ScrollView,
   TextInput,
   StatusBar,
+  Platform,
 } from 'react-native';
 import { useLocalSearchParams, router } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 import { useThemeStore } from '../../src/store/useThemeStore';
 import {
   textbookApi,
@@ -21,6 +24,7 @@ import {
   TextbookBookmark,
   TextbookHighlight,
 } from '../../src/services/api/textbookApi';
+import { textbookStorage } from '../../src/services/storage/textbookStorage';
 import { resolveApiBaseUrl } from '../../src/services/api/apiClient';
 import { createTextbookReaderStyles } from './[subjectId].styles';
 
@@ -74,12 +78,14 @@ export default function EmbeddedTextbookReaderScreen() {
   }>();
 
   const { theme } = useThemeStore();
+  const insets = useSafeAreaInsets();
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [textbook, setTextbook] = useState<TextbookDetails | null>(null);
 
   const [fullscreen, setFullscreen] = useState(false);
+  const [readingMode, setReadingMode] = useState<'scroll' | 'single'>('scroll');
   const [readingTheme, setReadingTheme] = useState<ReadingTheme>('original');
   const [zoomLevel, setZoomLevel] = useState<number>(1.0);
   const [currentPage, setCurrentPage] = useState<number>(initialPage ? parseInt(initialPage, 10) : 1);
@@ -97,8 +103,19 @@ export default function EmbeddedTextbookReaderScreen() {
 
   const [bookmarks, setBookmarks] = useState<TextbookBookmark[]>([]);
   const [highlights, setHighlights] = useState<TextbookHighlight[]>([]);
+  const [webViewError, setWebViewError] = useState<string | null>(null);
+  const [webViewKey, setWebViewKey] = useState<number>(0);
 
   const webViewRef = useRef<any>(null);
+  const scrollSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (scrollSaveTimerRef.current) {
+        clearTimeout(scrollSaveTimerRef.current);
+      }
+    };
+  }, []);
 
   const themeColors = THEME_CONFIGS[readingTheme];
   const styles = useMemo(
@@ -143,17 +160,46 @@ export default function EmbeddedTextbookReaderScreen() {
           });
           setTotalPages(48);
         } else if (subjectId) {
-          const data = await textbookApi.fetchTextbookBySubject(subjectId);
-          setTextbook(data);
-          const initialP = initialPage ? parseInt(initialPage, 10) : data.userProgress?.lastReadPage || 1;
-          setCurrentPage(initialP);
-          setTotalPages(data.totalPages || 337);
-
-          if (data.userProgress?.preferredTheme && THEME_CONFIGS[data.userProgress.preferredTheme as ReadingTheme]) {
-            setReadingTheme(data.userProgress.preferredTheme as ReadingTheme);
+          // 1. Instant Cache Check (0ms cold start)
+          const cachedMeta = await textbookStorage.getCachedMetadata<TextbookDetails>(subjectId);
+          if (cachedMeta) {
+            setTextbook(cachedMeta);
+            const fmOffset = cachedMeta.frontMatterPages || 0;
+            const initialP = initialPage
+              ? parseInt(initialPage, 10) + fmOffset
+              : cachedMeta.userProgress?.lastReadPage || 1;
+            setCurrentPage(initialP);
+            setTotalPages(cachedMeta.totalPages || 337);
+            if (cachedMeta.userProgress?.preferredTheme && THEME_CONFIGS[cachedMeta.userProgress.preferredTheme as ReadingTheme]) {
+              setReadingTheme(cachedMeta.userProgress.preferredTheme as ReadingTheme);
+            }
+            if (cachedMeta.bookmarks) setBookmarks(cachedMeta.bookmarks);
+            if (cachedMeta.highlights) setHighlights(cachedMeta.highlights);
+            setLoading(false);
           }
-          if (data.bookmarks) setBookmarks(data.bookmarks);
-          if (data.highlights) setHighlights(data.highlights);
+
+          // 2. Fetch or update in background / first time
+          try {
+            const data = await textbookApi.fetchTextbookBySubject(subjectId);
+            setTextbook(data);
+            await textbookStorage.saveCachedMetadata(subjectId, data);
+            const fmOffset = data.frontMatterPages || 0;
+            const initialP = initialPage
+              ? parseInt(initialPage, 10) + fmOffset
+              : data.userProgress?.lastReadPage || 1;
+            setCurrentPage(initialP);
+            setTotalPages(data.totalPages || 337);
+
+            if (data.userProgress?.preferredTheme && THEME_CONFIGS[data.userProgress.preferredTheme as ReadingTheme]) {
+              setReadingTheme(data.userProgress.preferredTheme as ReadingTheme);
+            }
+            if (data.bookmarks) setBookmarks(data.bookmarks);
+            if (data.highlights) setHighlights(data.highlights);
+          } catch (fetchErr: any) {
+            if (!cachedMeta) {
+              throw fetchErr;
+            }
+          }
         }
       } catch (err: any) {
         setError(err?.response?.data?.message || err?.message || 'Failed to load textbook');
@@ -232,6 +278,38 @@ export default function EmbeddedTextbookReaderScreen() {
     }
   };
 
+  // Switch between vertical continuous scrolling and single-page mode
+  const handleReadingModeChange = (nextMode: 'scroll' | 'single') => {
+    if (nextMode === readingMode) return;
+    setReadingMode(nextMode);
+    if (webViewRef.current) {
+      webViewRef.current.injectJavaScript(`
+        if (window.setReadingMode) {
+          window.setReadingMode('${nextMode}');
+        }
+        true;
+      `);
+    }
+  };
+
+  // Real printed book page mapping (excludes front cover & table of contents pages)
+  const frontMatterPages = textbook?.frontMatterPages ?? 0;
+  const totalBookPages = totalPages > frontMatterPages ? totalPages - frontMatterPages : Math.max(1, totalPages);
+  const toBookPage = (pdfPage: number) => pdfPage - frontMatterPages;
+  const toPdfPage = (bookPage: number) => Math.max(1, Math.min(totalPages, bookPage + frontMatterPages));
+  const formatPageLabel = (pdfPage: number) => {
+    if (frontMatterPages > 0 && pdfPage <= frontMatterPages) {
+      return '';
+    }
+    return `Page ${pdfPage - frontMatterPages} of ${totalBookPages}`;
+  };
+  const formatShortPageBadge = (pdfPage: number) => {
+    if (frontMatterPages > 0 && pdfPage <= frontMatterPages) {
+      return '';
+    }
+    return `Page ${pdfPage - frontMatterPages}`;
+  };
+
   // Toggle Bookmark
   const isCurrentPageBookmarked = bookmarks.some((b) => b.pageNumber === currentPage);
   const handleToggleBookmark = async () => {
@@ -241,7 +319,8 @@ export default function EmbeddedTextbookReaderScreen() {
       await textbookApi.deleteBookmark(textbook.id, existing.id);
       setBookmarks((prev) => prev.filter((b) => b.id !== existing.id));
     } else {
-      const created = await textbookApi.addBookmark(textbook.id, currentPage, `Page ${currentPage}`);
+      const label = formatShortPageBadge(currentPage);
+      const created = await textbookApi.addBookmark(textbook.id, currentPage, label);
       setBookmarks((prev) => [...prev, created]);
     }
   };
@@ -259,297 +338,27 @@ export default function EmbeddedTextbookReaderScreen() {
     setShowNoteModal(false);
   };
 
-  // Determine PDF Source URL
-  const pdfStreamUrl = useMemo(() => {
-    if (examId) {
-      return textbookApi.getExamPdfStreamUrl(examId, type || 'paper');
-    }
-    if (textbook) {
-      return textbookApi.getPdfStreamUrl(textbook.id);
-    }
-    return '';
-  }, [textbook, examId, type]);
-
-  // URLs for PDF.js engine
+  // Determine stable Viewer URL (prevents reload when flipping pages/changing theme)
   const baseApiUrl = resolveApiBaseUrl();
-  const pdfJsScriptUrl = `${baseApiUrl}/static/pdfjs/pdf.min.js`;
-  const pdfWorkerScriptUrl = `${baseApiUrl}/static/pdfjs/pdf.worker.min.js`;
+  const cleanId = (textbook?.id || subjectId || examId || 'MATH').replace(/^tb-offline-/, '').trim();
+  const initialPageRef = useRef<number | null>(null);
+  const initialThemeRef = useRef<ReadingTheme | null>(null);
+  const initialModeRef = useRef<'scroll' | 'single'>('scroll');
+  const initialOffsetRef = useRef<number | null>(null);
 
-  // HTML content for high-fidelity embedded in-app PDF rendering
-  const pdfViewerHtml = useMemo(() => {
-    const currentFilter = THEME_CONFIGS[readingTheme].filter;
-    const currentBg = THEME_CONFIGS[readingTheme].bg;
-    const currentText = THEME_CONFIGS[readingTheme].text;
+  if (!loading && initialPageRef.current === null) {
+    initialPageRef.current = currentPage;
+    initialThemeRef.current = readingTheme;
+    initialOffsetRef.current = frontMatterPages;
+  }
 
-    return `
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <meta charset="utf-8">
-          <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
-          <style>
-            * {
-              box-sizing: border-box;
-              -webkit-tap-highlight-color: transparent;
-            }
-            html, body {
-              margin: 0;
-              padding: 0;
-              width: 100%;
-              height: 100%;
-              overflow: hidden;
-              background-color: ${currentBg};
-              color: ${currentText};
-              font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-              user-select: none;
-              -webkit-user-select: none;
-            }
-            #viewport {
-              width: 100%;
-              height: 100%;
-              overflow: auto;
-              -webkit-overflow-scrolling: touch;
-              display: flex;
-              flex-direction: column;
-              align-items: center;
-              justify-content: flex-start;
-              padding: 8px;
-            }
-            #page-wrapper {
-              position: relative;
-              margin: 4px auto 16px auto;
-              box-shadow: 0 4px 18px rgba(0,0,0,0.18);
-              border-radius: 4px;
-              overflow: hidden;
-              background-color: #FFFFFF;
-              filter: ${currentFilter};
-              transition: filter 0.2s ease;
-            }
-            canvas {
-              display: block;
-              width: 100%;
-              height: auto;
-            }
-            #loading-overlay {
-              position: absolute;
-              top: 50%;
-              left: 50%;
-              transform: translate(-50%, -50%);
-              background: rgba(15, 23, 42, 0.88);
-              color: #FFFFFF;
-              padding: 16px 24px;
-              border-radius: 12px;
-              text-align: center;
-              font-size: 13px;
-              font-weight: 600;
-              z-index: 100;
-              box-shadow: 0 4px 20px rgba(0,0,0,0.25);
-            }
-            .spinner {
-              width: 28px;
-              height: 28px;
-              border: 3px solid rgba(255,255,255,0.25);
-              border-top-color: #38BDF8;
-              border-radius: 50%;
-              margin: 0 auto 10px auto;
-              animation: spin 0.8s linear infinite;
-            }
-            @keyframes spin {
-              to { transform: rotate(360deg); }
-            }
-          </style>
-          <script src="${pdfJsScriptUrl}"></script>
-        </head>
-        <body>
-          <div id="viewport">
-            <div id="loading-overlay">
-              <div class="spinner"></div>
-              <div id="loading-text">Loading Page ${currentPage}…</div>
-            </div>
-            <div id="page-wrapper">
-              <canvas id="pdf-canvas"></canvas>
-            </div>
-          </div>
-
-          <script>
-            // Ensure pdfjsLib is loaded with fallback to CDN if local bundle has not finished
-            function initEngine() {
-              if (typeof pdfjsLib === 'undefined') {
-                var s = document.createElement('script');
-                s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
-                s.onload = onEngineReady;
-                document.head.appendChild(s);
-              } else {
-                onEngineReady();
-              }
-            }
-
-            let pdfDoc = null;
-            let currentPageNum = ${currentPage};
-            let currentZoom = ${zoomLevel};
-            let rendering = false;
-            let pendingPage = null;
-
-            function onEngineReady() {
-              pdfjsLib.GlobalWorkerOptions.workerSrc = '${pdfWorkerScriptUrl}';
-
-              // Configure byte-range streaming: only loads bytes for requested page!
-              const loadingTask = pdfjsLib.getDocument({
-                url: '${pdfStreamUrl}',
-                rangeChunkSize: 65536,
-                disableAutoFetch: true,
-                disableStream: false,
-              });
-
-              loadingTask.promise.then(function(doc) {
-                pdfDoc = doc;
-                window.ReactNativeWebView && window.ReactNativeWebView.postMessage(JSON.stringify({
-                  type: 'DOC_LOADED',
-                  totalPages: doc.numPages,
-                }));
-                renderPage(currentPageNum);
-              }).catch(function(err) {
-                console.error('[PDF.js Error]', err);
-                // Fallback attempt without range
-                pdfjsLib.getDocument('${pdfStreamUrl}').promise.then(function(doc) {
-                  pdfDoc = doc;
-                  renderPage(currentPageNum);
-                });
-              });
-            }
-
-            function renderPage(num) {
-              if (!pdfDoc) return;
-              if (rendering) {
-                pendingPage = num;
-                return;
-              }
-
-              rendering = true;
-              document.getElementById('loading-overlay').style.display = 'block';
-              document.getElementById('loading-text').innerText = 'Rendering Page ' + num + '…';
-
-              pdfDoc.getPage(num).then(function(page) {
-                const viewport = page.getViewport({ scale: currentZoom * 1.5 });
-                const canvas = document.getElementById('pdf-canvas');
-                const ctx = canvas.getContext('2d');
-
-                const dpr = window.devicePixelRatio || 1;
-                canvas.width = Math.floor(viewport.width * dpr);
-                canvas.height = Math.floor(viewport.height * dpr);
-                canvas.style.width = Math.floor(viewport.width) + 'px';
-                canvas.style.height = Math.floor(viewport.height) + 'px';
-
-                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-                const renderContext = {
-                  canvasContext: ctx,
-                  viewport: viewport,
-                };
-
-                const renderTask = page.render(renderContext);
-                renderTask.promise.then(function() {
-                  rendering = false;
-                  document.getElementById('loading-overlay').style.display = 'none';
-
-                  window.ReactNativeWebView && window.ReactNativeWebView.postMessage(JSON.stringify({
-                    type: 'PAGE_RENDERED',
-                    page: num,
-                    totalPages: pdfDoc.numPages,
-                  }));
-
-                  if (pendingPage !== null) {
-                    const next = pendingPage;
-                    pendingPage = null;
-                    renderPage(next);
-                  }
-                });
-              }).catch(function(e) {
-                rendering = false;
-                document.getElementById('loading-overlay').style.display = 'none';
-              });
-            }
-
-            // Public API for React Native injection
-            window.jumpToPage = function(p) {
-              currentPageNum = p;
-              renderPage(p);
-            };
-
-            window.setZoom = function(z) {
-              currentZoom = z;
-              renderPage(currentPageNum);
-            };
-
-            window.setThemeFilter = function(filterStyle, bgStyle) {
-              document.body.style.backgroundColor = bgStyle;
-              document.getElementById('page-wrapper').style.filter = filterStyle;
-            };
-
-            window.nextPage = function() {
-              if (pdfDoc && currentPageNum < pdfDoc.numPages) {
-                window.jumpToPage(currentPageNum + 1);
-              }
-            };
-
-            window.prevPage = function() {
-              if (currentPageNum > 1) {
-                window.jumpToPage(currentPageNum - 1);
-              }
-            };
-
-            // Touch gesture handling: swipe to turn page, tap center to toggle controls
-            let touchStartX = 0;
-            let touchStartY = 0;
-            let touchStartTime = 0;
-
-            document.addEventListener('touchstart', function(e) {
-              if (e.touches.length === 1) {
-                touchStartX = e.touches[0].clientX;
-                touchStartY = e.touches[0].clientY;
-                touchStartTime = Date.now();
-              }
-            }, { passive: true });
-
-            document.addEventListener('touchend', function(e) {
-              if (e.changedTouches.length === 1) {
-                const dx = e.changedTouches[0].clientX - touchStartX;
-                const dy = e.changedTouches[0].clientY - touchStartY;
-                const dt = Date.now() - touchStartTime;
-
-                // Horizontal swipe (threshold: 60px)
-                if (Math.abs(dx) > 60 && Math.abs(dy) < 60 && dt < 400) {
-                  if (dx < 0) {
-                    window.nextPage();
-                  } else {
-                    window.prevPage();
-                  }
-                  return;
-                }
-
-                // Tap (threshold: 15px movement, < 300ms)
-                if (Math.abs(dx) < 15 && Math.abs(dy) < 15 && dt < 300) {
-                  const width = window.innerWidth;
-                  const x = e.changedTouches[0].clientX;
-                  if (x < width * 0.22) {
-                    window.prevPage();
-                  } else if (x > width * 0.78) {
-                    window.nextPage();
-                  } else {
-                    window.ReactNativeWebView && window.ReactNativeWebView.postMessage(JSON.stringify({
-                      type: 'TOGGLE_CONTROLS',
-                    }));
-                  }
-                }
-              }
-            }, { passive: true });
-
-            initEngine();
-          </script>
-        </body>
-      </html>
-    `;
-  }, [pdfJsScriptUrl, pdfWorkerScriptUrl, pdfStreamUrl, readingTheme, zoomLevel, currentPage]);
+  const viewerUrl = useMemo(() => {
+    const startP = initialPageRef.current ?? currentPage ?? 1;
+    const startT = initialThemeRef.current ?? readingTheme ?? 'original';
+    const startM = initialModeRef.current;
+    const startO = initialOffsetRef.current ?? frontMatterPages ?? 0;
+    return `${baseApiUrl}/textbooks/${cleanId}/viewer?page=${startP}&theme=${startT}&zoom=1.0&mode=${startM}&offset=${startO}`;
+  }, [baseApiUrl, cleanId, webViewKey]);
 
   if (loading) {
     return (
@@ -588,9 +397,9 @@ export default function EmbeddedTextbookReaderScreen() {
 
       {/* Top Header Navigation (Hidden in Fullscreen Mode) */}
       {!fullscreen && (
-        <View style={styles.topHeader}>
+        <View style={[styles.topHeader, { paddingTop: Math.max(insets.top + 6, 36) }]}>
           <Pressable style={styles.backButton} onPress={() => router.back()}>
-            <Text style={styles.backIcon}>←</Text>
+            <Ionicons name="arrow-back" size={20} color={theme.colors.textPrimary} />
             <Text style={styles.backText}>Back</Text>
           </Pressable>
 
@@ -598,31 +407,40 @@ export default function EmbeddedTextbookReaderScreen() {
             <Text style={styles.headerTitle} numberOfLines={1}>
               {textbook.title}
             </Text>
-            <Text style={styles.headerSubtitle}>
-              {textbook.editionYear} • {totalPages} Pages
+            <Text style={styles.headerSubtitle} numberOfLines={1}>
+              {textbook.editionYear} • {totalBookPages} Pages
             </Text>
           </View>
 
           <View style={styles.headerActions}>
-            <Pressable style={styles.iconButton} onPress={() => setShowSearch((prev) => !prev)}>
-              <Text style={styles.iconText}>🔍</Text>
+            <Pressable
+              style={[styles.iconButton, showSearch && styles.iconButtonActive]}
+              onPress={() => setShowSearch((prev) => !prev)}
+            >
+              <Ionicons
+                name="search"
+                size={20}
+                color={showSearch ? '#FFFFFF' : theme.colors.textPrimary}
+              />
             </Pressable>
 
             <Pressable
               style={[styles.iconButton, isCurrentPageBookmarked && styles.iconButtonActive]}
               onPress={handleToggleBookmark}
             >
-              <Text style={[styles.iconText, isCurrentPageBookmarked && styles.iconTextActive]}>
-                {isCurrentPageBookmarked ? '★' : '☆'}
-              </Text>
+              <Ionicons
+                name={isCurrentPageBookmarked ? 'star' : 'star-outline'}
+                size={20}
+                color={isCurrentPageBookmarked ? '#FFFFFF' : theme.colors.textPrimary}
+              />
             </Pressable>
 
             <Pressable style={styles.iconButton} onPress={() => setShowBookmarks(true)}>
-              <Text style={styles.iconText}>📑</Text>
+              <Ionicons name="bookmarks-outline" size={20} color={theme.colors.textPrimary} />
             </Pressable>
 
             <Pressable style={styles.iconButton} onPress={() => setShowToC(true)}>
-              <Text style={styles.iconText}>☰</Text>
+              <Ionicons name="list" size={22} color={theme.colors.textPrimary} />
             </Pressable>
           </View>
         </View>
@@ -648,22 +466,80 @@ export default function EmbeddedTextbookReaderScreen() {
 
       {/* Primary In-App PDF Canvas Viewer (100% Full-Screen Authentic Page View) */}
       <View style={styles.viewerArea}>
-        {NativeWebView ? (
+        {webViewError ? (
+          <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }}>
+            <Text style={{ fontSize: 36, marginBottom: 12 }}>📖</Text>
+            <Text style={{ fontSize: 16, fontWeight: '700', color: themeColors.text, textAlign: 'center', marginBottom: 6 }}>
+              Unable to Open Textbook Page
+            </Text>
+            <Text style={{ fontSize: 12, color: theme.colors.textSecondary, textAlign: 'center', marginBottom: 18 }}>
+              {webViewError}
+            </Text>
+            <Pressable
+              style={{
+                paddingHorizontal: 22,
+                paddingVertical: 12,
+                backgroundColor: theme.colors.primary,
+                borderRadius: 10,
+              }}
+              onPress={() => {
+                setWebViewError(null);
+                setWebViewKey((k) => k + 1);
+              }}
+            >
+              <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>↻ Reload Textbook</Text>
+            </Pressable>
+          </View>
+        ) : NativeWebView ? (
           <NativeWebView
+            key={webViewKey}
             ref={webViewRef}
-            source={{ html: pdfViewerHtml }}
+            source={{ uri: viewerUrl }}
             style={styles.webView}
-            scalesPageToFit={false}
+            originWhitelist={['*']}
+            allowFileAccess={true}
+            mixedContentMode="always"
+            scalesPageToFit={true}
             javaScriptEnabled={true}
             domStorageEnabled={true}
-            startInLoadingState={false}
+            cacheEnabled={true}
+            androidLayerType="hardware"
+            startInLoadingState={true}
+            renderLoading={() => (
+              <View style={{ position: 'absolute', inset: 0, justifyContent: 'center', alignItems: 'center', backgroundColor: themeColors.bg }}>
+                <ActivityIndicator size="large" color={theme.colors.primary} />
+                <Text style={{ marginTop: 12, color: themeColors.text, fontWeight: '600', fontSize: 13 }}>
+                  Opening Official Ethiopian Textbook…
+                </Text>
+              </View>
+            )}
+            onError={(syntheticEvent: any) => {
+              const desc = syntheticEvent?.nativeEvent?.description || 'Connection to textbook server failed';
+              console.warn('WebView error:', desc);
+              setWebViewError(`${desc} (${viewerUrl})`);
+            }}
+            onHttpError={(syntheticEvent: any) => {
+              const code = syntheticEvent?.nativeEvent?.statusCode;
+              console.warn('WebView HTTP error:', code);
+              if (code && code >= 400) {
+                setWebViewError(`HTTP Error ${code} while loading textbook.`);
+              }
+            }}
             onMessage={(event: any) => {
               try {
                 const data = JSON.parse(event.nativeEvent.data);
                 if (data.type === 'TOGGLE_CONTROLS') {
                   setFullscreen((prev) => !prev);
                 } else if (data.type === 'PAGE_RENDERED' || data.type === 'PAGE_INFO') {
-                  if (data.page) setCurrentPage(data.page);
+                  if (data.page) {
+                    setCurrentPage(data.page);
+                    if (data.type === 'PAGE_INFO') {
+                      if (scrollSaveTimerRef.current) clearTimeout(scrollSaveTimerRef.current);
+                      scrollSaveTimerRef.current = setTimeout(() => {
+                        persistProgress(data.page, readingTheme);
+                      }, 1500);
+                    }
+                  }
                   if (data.totalPages) setTotalPages(data.totalPages);
                 } else if (data.type === 'DOC_LOADED') {
                   if (data.totalPages) setTotalPages(data.totalPages);
@@ -683,61 +559,103 @@ export default function EmbeddedTextbookReaderScreen() {
 
       {/* Bottom Controls Bar (Hidden in Fullscreen Mode) */}
       {!fullscreen && (
-        <View>
-          {/* Page Turn & Direct Jump Bar */}
+        <View
+          style={[
+            styles.bottomDock,
+            {
+              paddingBottom:
+                Platform.OS === 'android' ? Math.max(insets.bottom + 8, 48) : Math.max(insets.bottom + 8, 16),
+            },
+          ]}
+        >
+          {/* Mode Toggle + Page Turn & Direct Jump Bar */}
           <View style={styles.controlsBar}>
-            {/* Previous Page Button */}
-            <Pressable
-              style={[styles.pageNavButton, currentPage <= 1 && styles.pageNavDisabled]}
-              disabled={currentPage <= 1}
-              onPress={() => handlePageChange(currentPage - 1)}
-            >
-              <Text style={styles.pageNavText}>◀</Text>
-            </Pressable>
+            <View style={styles.modeSwitch}>
+              <Pressable
+                style={[styles.modeOption, readingMode === 'scroll' && styles.modeOptionActive]}
+                onPress={() => handleReadingModeChange('scroll')}
+              >
+                <Text
+                  style={[
+                    styles.modeOptionText,
+                    readingMode === 'scroll' && styles.modeOptionTextActive,
+                  ]}
+                >
+                  Scroll
+                </Text>
+              </Pressable>
+              <Pressable
+                style={[styles.modeOption, readingMode === 'single' && styles.modeOptionActive]}
+                onPress={() => handleReadingModeChange('single')}
+              >
+                <Text
+                  style={[
+                    styles.modeOptionText,
+                    readingMode === 'single' && styles.modeOptionTextActive,
+                  ]}
+                >
+                  1-Page
+                </Text>
+              </Pressable>
+            </View>
 
-            {/* Current Page Indicator (Tap to open quick jump modal) */}
-            <Pressable
-              style={{ paddingHorizontal: 12, paddingVertical: 4, backgroundColor: theme.colors.surface, borderRadius: 6 }}
-              onPress={() => {
-                setPageJumperInput(String(currentPage));
-                setShowPageJumper(true);
-              }}
-            >
-              <Text style={styles.pageIndicatorText}>
-                Page {currentPage} of {totalPages} ▾
-              </Text>
-            </Pressable>
+            <View style={styles.paginationRow}>
+              {/* Previous Page Button */}
+              <Pressable
+                style={[styles.pageNavButton, currentPage <= 1 && styles.pageNavDisabled]}
+                disabled={currentPage <= 1}
+                onPress={() => handlePageChange(currentPage - 1)}
+              >
+                <Ionicons name="chevron-back" size={16} color={theme.colors.textPrimary} />
+              </Pressable>
 
-            {/* Next Page Button */}
-            <Pressable
-              style={[styles.pageNavButton, currentPage >= totalPages && styles.pageNavDisabled]}
-              disabled={currentPage >= totalPages}
-              onPress={() => handlePageChange(currentPage + 1)}
-            >
-              <Text style={styles.pageNavText}>▶</Text>
-            </Pressable>
+              {/* Current Page Indicator (Tap to open quick jump modal) */}
+              <Pressable
+                style={{ paddingHorizontal: 10, paddingVertical: 5, backgroundColor: theme.colors.surface, borderRadius: 6 }}
+                onPress={() => {
+                  const bookP = toBookPage(currentPage);
+                  setPageJumperInput(bookP > 0 ? String(bookP) : '1');
+                  setShowPageJumper(true);
+                }}
+              >
+                <Text style={styles.pageIndicatorText}>
+                  {formatPageLabel(currentPage) ? `${formatPageLabel(currentPage)} ▾` : 'Go to Page ▾'}
+                </Text>
+              </Pressable>
+
+              {/* Next Page Button */}
+              <Pressable
+                style={[styles.pageNavButton, currentPage >= totalPages && styles.pageNavDisabled]}
+                disabled={currentPage >= totalPages}
+                onPress={() => handlePageChange(currentPage + 1)}
+              >
+                <Ionicons name="chevron-forward" size={16} color={theme.colors.textPrimary} />
+              </Pressable>
+            </View>
           </View>
 
-          {/* Theme Palette & Zoom Bar */}
+          {/* Theme Palette, Zoom, Note & Fullscreen Bar */}
           <View style={styles.themeSelectorBar}>
-            {(Object.keys(THEME_CONFIGS) as ReadingTheme[]).map((thm) => (
-              <Pressable
-                key={thm}
-                style={[
-                  styles.themeDot,
-                  { backgroundColor: THEME_CONFIGS[thm].dot },
-                  readingTheme === thm && styles.themeDotActive,
-                ]}
-                onPress={() => handleThemeChange(thm)}
-              />
-            ))}
+            <View style={styles.themeDotsRow}>
+              {(Object.keys(THEME_CONFIGS) as ReadingTheme[]).map((thm) => (
+                <Pressable
+                  key={thm}
+                  style={[
+                    styles.themeDot,
+                    { backgroundColor: THEME_CONFIGS[thm].dot },
+                    readingTheme === thm && styles.themeDotActive,
+                  ]}
+                  onPress={() => handleThemeChange(thm)}
+                />
+              ))}
+            </View>
 
             {/* Zoom Controls */}
             <View style={styles.zoomControls}>
               <Pressable style={styles.zoomButton} onPress={() => handleZoomChange(-0.15)}>
                 <Text style={styles.zoomText}>-</Text>
               </Pressable>
-              <Text style={{ fontSize: 11, fontWeight: '700', color: theme.colors.textSecondary }}>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: theme.colors.textSecondary }}>
                 {Math.round(zoomLevel * 100)}%
               </Text>
               <Pressable style={styles.zoomButton} onPress={() => handleZoomChange(0.15)}>
@@ -746,19 +664,23 @@ export default function EmbeddedTextbookReaderScreen() {
             </View>
 
             {/* Note & Fullscreen Triggers */}
-            <Pressable
-              style={[styles.iconButton, { marginLeft: 6 }]}
-              onPress={() => setShowNoteModal(true)}
-            >
-              <Text style={{ fontSize: 12 }}>✏️ Note</Text>
-            </Pressable>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Pressable
+                style={styles.compactToolButton}
+                onPress={() => setShowNoteModal(true)}
+              >
+                <Ionicons name="create-outline" size={15} color={theme.colors.textPrimary} />
+                <Text style={{ fontSize: 12, fontWeight: '600', color: theme.colors.textPrimary }}>Note</Text>
+              </Pressable>
 
-            <Pressable
-              style={[styles.iconButton, { marginLeft: 6 }]}
-              onPress={() => setFullscreen(true)}
-            >
-              <Text style={{ fontSize: 12 }}>⛶ Full</Text>
-            </Pressable>
+              <Pressable
+                style={styles.compactToolButton}
+                onPress={() => setFullscreen(true)}
+              >
+                <Ionicons name="expand-outline" size={15} color={theme.colors.textPrimary} />
+                <Text style={{ fontSize: 12, fontWeight: '600', color: theme.colors.textPrimary }}>Full</Text>
+              </Pressable>
+            </View>
           </View>
         </View>
       )}
@@ -782,7 +704,7 @@ export default function EmbeddedTextbookReaderScreen() {
                       style={styles.drawerItem}
                       onPress={() => {
                         setShowToC(false);
-                        handlePageChange(unit.startPage);
+                        handlePageChange(toPdfPage(unit.startPage));
                       }}
                     >
                       <View style={styles.drawerItemLeft}>
@@ -809,7 +731,7 @@ export default function EmbeddedTextbookReaderScreen() {
                         }}
                         onPress={() => {
                           setShowToC(false);
-                          handlePageChange(t.page);
+                          handlePageChange(toPdfPage(t.page));
                         }}
                       >
                         <Text style={{ fontSize: 13, color: theme.colors.textSecondary, flex: 1 }}>
@@ -835,7 +757,32 @@ export default function EmbeddedTextbookReaderScreen() {
         <View style={styles.drawerOverlay}>
           <View style={styles.pageJumperCard}>
             <Text style={styles.pageJumperTitle}>Jump to Page</Text>
-            <Text style={styles.pageJumperSubtitle}>Enter page number (1 to {totalPages})</Text>
+            <Text style={styles.pageJumperSubtitle}>
+              Enter book page number (1 to {totalBookPages})
+            </Text>
+
+            {frontMatterPages > 0 && (
+              <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, marginBottom: 10 }}>
+                <Pressable
+                  style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 6, backgroundColor: theme.colors.surfaceSubtle }}
+                  onPress={() => {
+                    handlePageChange(1);
+                    setShowPageJumper(false);
+                  }}
+                >
+                  <Text style={{ fontSize: 12, fontWeight: '600', color: theme.colors.textPrimary }}>Cover & ToC</Text>
+                </Pressable>
+                <Pressable
+                  style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 6, backgroundColor: theme.colors.surfaceSubtle }}
+                  onPress={() => {
+                    handlePageChange(toPdfPage(1));
+                    setShowPageJumper(false);
+                  }}
+                >
+                  <Text style={{ fontSize: 12, fontWeight: '600', color: theme.colors.primary }}>Book Page 1</Text>
+                </Pressable>
+              </View>
+            )}
 
             <TextInput
               style={styles.pageJumperInput}
@@ -855,7 +802,7 @@ export default function EmbeddedTextbookReaderScreen() {
                 onPress={() => {
                   const p = parseInt(pageJumperInput, 10);
                   if (!isNaN(p)) {
-                    handlePageChange(p);
+                    handlePageChange(toPdfPage(p));
                   }
                   setShowPageJumper(false);
                 }}
@@ -890,13 +837,13 @@ export default function EmbeddedTextbookReaderScreen() {
                     }}
                   >
                     <View style={styles.drawerItemLeft}>
-                      <Text style={styles.drawerItemTitle}>{b.title || `Page ${b.pageNumber}`}</Text>
+                      <Text style={styles.drawerItemTitle}>{b.title || formatShortPageBadge(b.pageNumber)}</Text>
                       <Text style={{ fontSize: 11, color: theme.colors.textMuted, marginTop: 2 }}>
                         Bookmarked page
                       </Text>
                     </View>
                     <View style={styles.drawerPageBadge}>
-                      <Text style={styles.drawerPageBadgeText}>p. {b.pageNumber} →</Text>
+                      <Text style={styles.drawerPageBadgeText}>{formatShortPageBadge(b.pageNumber)} →</Text>
                     </View>
                   </Pressable>
                 ))
@@ -913,7 +860,7 @@ export default function EmbeddedTextbookReaderScreen() {
         <View style={styles.drawerOverlay}>
           <View style={styles.noteModalCard}>
             <View style={styles.drawerHeader}>
-              <Text style={styles.drawerTitle}>Personal Note for Page {currentPage}</Text>
+              <Text style={styles.drawerTitle}>Personal Note for {formatShortPageBadge(currentPage)}</Text>
               <Pressable onPress={() => setShowNoteModal(false)}>
                 <Text style={styles.drawerCloseText}>✕</Text>
               </Pressable>

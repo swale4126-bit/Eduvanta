@@ -254,7 +254,7 @@ export default function LearnScreen() {
                 {pair.map((subject) => (
                   <SubjectCard
                     key={subject.code}
-                    subject={subject}
+                    subject={{ ...subject, gradeLevel: activeGrade }}
                     size="large"
                     onPress={() => router.push(`/textbook/${subject.id || subject.code}` as any)}
                     style={{ flex: 1 }}

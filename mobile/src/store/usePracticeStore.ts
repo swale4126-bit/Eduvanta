@@ -3,12 +3,23 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Question, EvaluationResult, PracticeSessionSummary } from '../services/api/practiceApi';
+import {
+  EvaluationResult,
+  PracticeSessionSummary,
+  Question,
+  QuestionFilters,
+  practiceApi,
+} from '../services/api/practiceApi';
+import { useOfflinePracticeStore } from './useOfflinePracticeStore';
 
 interface PracticeState {
-  // Persistent Bookmarks
+  // Active filters preserved for "Practice Another Set"
+  activeFilterParams: QuestionFilters | null;
+  activeSessionLabel: string | null;
+
+  // Persistent Bookmarks (synced with offline store + DB)
   savedQuestionIds: Record<string, boolean>;
-  toggleSaveQuestion: (questionId: string) => void;
+  toggleSaveQuestion: (questionId: string, examId?: string) => void;
   isQuestionSaved: (questionId: string) => boolean;
 
   // Active Practice Session
@@ -16,10 +27,17 @@ interface PracticeState {
   currentIndex: number;
   selectedAnswers: Record<string, string>; // questionId -> optionId
   evaluationResults: Record<string, EvaluationResult>;
+  questionTimesSec: Record<string, number>;
+  questionStartedAt: number | null;
   startTime: number | null;
   lastSummary: PracticeSessionSummary | null;
 
-  startSession: (questions: Question[]) => void;
+  setFilterParams: (filters: QuestionFilters | null, label?: string | null) => void;
+  startSession: (
+    questions: Question[],
+    filters?: QuestionFilters | null,
+    label?: string | null
+  ) => void;
   selectAnswer: (questionId: string, optionId: string) => void;
   setEvaluationResult: (questionId: string, result: EvaluationResult) => void;
   goToNextQuestion: () => void;
@@ -31,9 +49,13 @@ interface PracticeState {
 export const usePracticeStore = create<PracticeState>()(
   persist(
     (set, get) => ({
+      activeFilterParams: null,
+      activeSessionLabel: null,
       savedQuestionIds: {},
 
-      toggleSaveQuestion: (questionId: string) =>
+      toggleSaveQuestion: (questionId: string, examId?: string) => {
+        // Sync optimistically with offline/DB bookmark store
+        void practiceApi.toggleSavedQuestion(questionId, examId);
         set((state) => {
           const exists = !!state.savedQuestionIds[questionId];
           const updated = { ...state.savedQuestionIds };
@@ -43,35 +65,60 @@ export const usePracticeStore = create<PracticeState>()(
             updated[questionId] = true;
           }
           return { savedQuestionIds: updated };
-        }),
+        });
+      },
 
-      isQuestionSaved: (questionId: string) => !!get().savedQuestionIds[questionId],
+      isQuestionSaved: (questionId: string) =>
+        !!get().savedQuestionIds[questionId] ||
+        useOfflinePracticeStore.getState().savedQuestionIds.includes(questionId),
 
       // Active Session
       activeQuestions: [],
       currentIndex: 0,
       selectedAnswers: {},
       evaluationResults: {},
+      questionTimesSec: {},
+      questionStartedAt: null,
       startTime: null,
       lastSummary: null,
 
-      startSession: (questions: Question[]) =>
-        set({
+      setFilterParams: (filters, label = null) =>
+        set({ activeFilterParams: filters, activeSessionLabel: label }),
+
+      startSession: (questions, filters, label) => {
+        const now = Date.now();
+        set((state) => ({
           activeQuestions: questions,
+          activeFilterParams: filters !== undefined ? filters : state.activeFilterParams,
+          activeSessionLabel: label !== undefined ? label : state.activeSessionLabel,
           currentIndex: 0,
           selectedAnswers: {},
           evaluationResults: {},
-          startTime: Date.now(),
+          questionTimesSec: {},
+          questionStartedAt: now,
+          startTime: now,
           lastSummary: null,
-        }),
+        }));
+      },
 
       selectAnswer: (questionId: string, optionId: string) =>
-        set((state) => ({
-          selectedAnswers: {
-            ...state.selectedAnswers,
-            [questionId]: optionId,
-          },
-        })),
+        set((state) => {
+          const now = Date.now();
+          const deltaSec = state.questionStartedAt
+            ? Math.max(1, Math.round((now - state.questionStartedAt) / 1000))
+            : 0;
+          return {
+            selectedAnswers: {
+              ...state.selectedAnswers,
+              [questionId]: optionId,
+            },
+            questionTimesSec: {
+              ...state.questionTimesSec,
+              [questionId]: (state.questionTimesSec[questionId] || 0) + deltaSec,
+            },
+            questionStartedAt: now,
+          };
+        }),
 
       setEvaluationResult: (questionId: string, result: EvaluationResult) =>
         set((state) => ({
@@ -83,16 +130,17 @@ export const usePracticeStore = create<PracticeState>()(
 
       goToNextQuestion: () =>
         set((state) => ({
-          currentIndex: Math.min(state.currentIndex + 1, state.activeQuestions.length - 1),
+          currentIndex: Math.min(state.currentIndex + 1, Math.max(0, state.activeQuestions.length - 1)),
+          questionStartedAt: Date.now(),
         })),
 
       goToPrevQuestion: () =>
         set((state) => ({
           currentIndex: Math.max(state.currentIndex - 1, 0),
+          questionStartedAt: Date.now(),
         })),
 
-      setSummary: (summary: PracticeSessionSummary) =>
-        set({ lastSummary: summary }),
+      setSummary: (summary: PracticeSessionSummary) => set({ lastSummary: summary }),
 
       resetSession: () =>
         set({
@@ -100,6 +148,8 @@ export const usePracticeStore = create<PracticeState>()(
           currentIndex: 0,
           selectedAnswers: {},
           evaluationResults: {},
+          questionTimesSec: {},
+          questionStartedAt: null,
           startTime: null,
         }),
     }),
@@ -109,6 +159,8 @@ export const usePracticeStore = create<PracticeState>()(
       partialize: (state) => ({
         savedQuestionIds: state.savedQuestionIds,
         lastSummary: state.lastSummary,
+        activeFilterParams: state.activeFilterParams,
+        activeSessionLabel: state.activeSessionLabel,
       }),
     }
   )

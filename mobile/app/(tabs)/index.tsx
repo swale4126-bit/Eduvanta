@@ -175,7 +175,7 @@ export default function HomeScreen() {
           {/* Pillar 2: Past Entrance Examinations */}
           <Pressable
             style={styles.pillarCard}
-            onPress={() => router.push('/(tabs)/practice')}
+            onPress={() => router.push({ pathname: '/(tabs)/practice', params: { tab: 'past_exam' } })}
             accessibilityRole="button"
             accessibilityLabel="Past Entrance Examinations"
           >
@@ -240,6 +240,27 @@ export default function HomeScreen() {
           <Text style={styles.progressionArrow}>→</Text>
         </Pressable>
 
+        {/* Student Learning Workspace (SM-2 Flashcards, Notes & Daily Planner) */}
+        <Pressable
+          style={[styles.progressionBanner, { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0' }]}
+          onPress={() => router.push('/workspace' as any)}
+          accessibilityRole="button"
+          accessibilityLabel="Open Student Learning Workspace"
+        >
+          <View style={[styles.progressionIconWrap, { backgroundColor: '#DCFCE7' }]}>
+            <Text style={{ fontSize: 24 }}>🗂️</Text>
+          </View>
+          <View style={styles.progressionContent}>
+            <Text style={[styles.progressionTitle, { color: '#166534' }]}>
+              Student Workspace & Flashcards
+            </Text>
+            <Text style={[styles.progressionSubtitle, { color: '#15803D' }]}>
+              SM-2 Spaced Repetition Decks • Personal Notes • Daily Study Planner
+            </Text>
+          </View>
+          <Text style={[styles.progressionArrow, { color: '#166534' }]}>→</Text>
+        </Pressable>
+
         {/* All Subjects Grid */}
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>
@@ -257,7 +278,7 @@ export default function HomeScreen() {
             {subjects.map((item) => (
               <View key={item.code} style={styles.subjectCardCol}>
                 <SubjectCard
-                  subject={item}
+                  subject={{ ...item, gradeLevel: activeGrade }}
                   size="large"
                   onPress={() => router.push(`/textbook/${item.id || item.code}` as any)}
                 />

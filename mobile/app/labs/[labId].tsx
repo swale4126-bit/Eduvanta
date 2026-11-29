@@ -24,7 +24,277 @@ import {
   EnzymeSimulatorView,
   MarketSimulatorView,
 } from '../../src/components/labs/LabSimulators';
+import { DualModeHeader, LabLearningMode } from '../../src/components/labs/DualModeHeader';
+import { GuidedStudentStepCard, ProcedureStep } from '../../src/components/labs/GuidedStudentStepCard';
+import { TeacherDemoBar } from '../../src/components/labs/TeacherDemoBar';
+import { ObservationTable, MeasurementRow } from '../../src/components/labs/ObservationTable';
+import { InteractivePendulumWorkbench } from '../../src/components/labs/InteractivePendulumWorkbench';
+import { InteractiveCircuitWorkbench } from '../../src/components/labs/InteractiveCircuitWorkbench';
+import { InteractiveTitrationWorkbench } from '../../src/components/labs/InteractiveTitrationWorkbench';
+import { InteractiveEnzymeWorkbench } from '../../src/components/labs/InteractiveEnzymeWorkbench';
+import { InteractiveMarketWorkbench } from '../../src/components/labs/InteractiveMarketWorkbench';
+import { InteractiveReactionMassWorkbench } from '../../src/components/labs/InteractiveReactionMassWorkbench';
+import { InteractiveMicroscopeWorkbench } from '../../src/components/labs/InteractiveMicroscopeWorkbench';
+import { InteractiveVernierWorkbench } from '../../src/components/labs/InteractiveVernierWorkbench';
 import { createLabStudioStyles } from './[labId].styles';
+
+const PENDULUM_GUIDED_STEPS: ProcedureStep[] = [
+  {
+    stepNumber: 1,
+    title: 'Set Up Apparatus & String Length',
+    instruction: 'Attach the pendulum bob to the clamp stand. Select a string length of 1.0 meter to begin.',
+    actionRequired: 'Select length 1.0 m on the workbench controls below.',
+    safetyNote: 'Ensure the clamp stand is positioned steadily on the workbench so it does not tip over.',
+  },
+  {
+    stepNumber: 2,
+    title: 'Displace Bob by Small Angle',
+    instruction: 'Gently drag the pendulum bob to an angle between 8° and 15°. Small angles ensure the theoretical formula T = 2π√(L/g) is accurate.',
+    actionRequired: 'Touch and drag the bob slightly to the right (about 10°–12°), then release to start swinging.',
+    hint: 'If you pull the bob higher than 15°, non-linear friction and large-angle errors increase.',
+  },
+  {
+    stepNumber: 3,
+    title: 'Measure 10 Oscillations with Stopwatch',
+    instruction: 'Count 10 complete back-and-forth swings. Tap "Start" as the bob passes the center line and tap "Stop" when it completes the 10th swing.',
+    actionRequired: 'Tap "Start" on the digital stopwatch, count 10 swings, then tap "Stop & Record".',
+  },
+  {
+    stepNumber: 4,
+    title: 'Test Different String Lengths',
+    instruction: 'Repeat your timing for shorter (0.5m) and longer (1.5m) strings to observe how string length affects the period.',
+    actionRequired: 'Change length to 0.5m or 1.5m and record another trial in your observation table.',
+  },
+  {
+    stepNumber: 5,
+    title: 'Calculate Acceleration Due to Gravity (g)',
+    instruction: 'Using your measured period T, compute g = 4π²L / T². Check how close your result is to Earth standard (9.80 m/s²).',
+    actionRequired: 'Review your average calculated gravity in the Observation Table below and save your report.',
+  },
+];
+
+const CIRCUIT_GUIDED_STEPS: ProcedureStep[] = [
+  {
+    stepNumber: 1,
+    title: 'Set Initial Resistance & Voltage',
+    instruction: 'Select a 100 Ω resistor and a 9.0 V DC power supply on your breadboard.',
+    actionRequired: 'Adjust the voltage to 9V and resistor to 100Ω using the controls.',
+    safetyNote: 'Never connect a circuit without a resistor (short circuit), as excessive current damages meters and battery cells.',
+  },
+  {
+    stepNumber: 2,
+    title: 'Close the Knife Switch',
+    instruction: 'Tap the knife switch to close the contact and complete the electric circuit. Observe the current meter and bulb.',
+    actionRequired: 'Tap the knife switch arm to turn it ON.',
+  },
+  {
+    stepNumber: 3,
+    title: 'Switch Digital Meter to Ammeter Mode',
+    instruction: 'Measure the electric current flowing through the circuit. Verify that I = V / R matches the reading on the multimeter.',
+    actionRequired: 'Ensure Ammeter mode is selected to read current in milliamperes (mA).',
+    hint: '9.0 V / 100 Ω = 0.09 A = 90 mA.',
+  },
+  {
+    stepNumber: 4,
+    title: "Test Ohm's Law by Varying Resistance",
+    instruction: 'Increase the resistance from 100 Ω up to 400 Ω. Observe that the bulb dims and the current decreases proportionally.',
+    actionRequired: 'Increase resistance to 200Ω and 400Ω and observe the digital meter reading.',
+  },
+  {
+    stepNumber: 5,
+    title: 'Record Trials to Verify V = I × R',
+    instruction: 'Tap "Record Circuit Measurement" to save current and voltage readings into your observation log.',
+    actionRequired: 'Tap the record button to log your data and verify that V / I remains constant.',
+  },
+];
+
+const TITRATION_GUIDED_STEPS: ProcedureStep[] = [
+  {
+    stepNumber: 1,
+    title: 'Add Acid-Base Indicator to Flask',
+    instruction: 'Add 3 drops of Phenolphthalein indicator into the Erlenmeyer flask containing 25.0 mL of hydrochloric acid (0.1 M HCl).',
+    actionRequired: 'Tap "+ Add 3 Drops Indicator" on the chemical workbench.',
+    safetyNote: 'Wear safety goggles and lab coat. Acid can irritate skin and eyes.',
+  },
+  {
+    stepNumber: 2,
+    title: 'Fill Burette with Standard Base',
+    instruction: 'The burette is filled with standardized 0.1 M Sodium Hydroxide (NaOH). Check the initial meniscus reading at 0.0 mL.',
+    actionRequired: 'Confirm the burette level shows 0.0 mL added.',
+  },
+  {
+    stepNumber: 3,
+    title: 'Add Titrant in Portions',
+    instruction: 'Add NaOH in 5.0 mL increments while swirling the flask. The solution remains colorless in acidic pH < 8.2.',
+    actionRequired: 'Tap "+ 5.0 mL" until total added reaches approximately 20.0 mL.',
+  },
+  {
+    stepNumber: 4,
+    title: 'Slow to Drop-by-Drop Near Equivalence Point',
+    instruction: 'Near 25.0 mL, add titrant drop-by-drop (+0.1 mL) and swirl. Watch for a faint, persistent pink color that lasts for 30 seconds.',
+    actionRequired: 'Tap "+ 0.1 mL Drop" carefully until the pH shoots up and turns light pink.',
+    hint: 'If the solution turns deep dark magenta, you have over-titrated past the equivalence point!',
+  },
+  {
+    stepNumber: 5,
+    title: 'Record Titration Volume & Calculate Molarity',
+    instruction: 'Record the exact volume of NaOH used at equivalence. Use Ma × Va = Mb × Vb to verify the acid concentration.',
+    actionRequired: 'Tap "Record Titration Reading" to log your volume and calculate unknown molarity.',
+  },
+];
+
+const ENZYME_GUIDED_STEPS: ProcedureStep[] = [
+  {
+    stepNumber: 1,
+    title: 'Set Optimum Temperature (37°C)',
+    instruction: 'Human catalase enzyme operates best at body temperature (37°C). Set the water bath to 37°C.',
+    actionRequired: 'Use the temperature controls to select 37°C.',
+    safetyNote: 'Handle hot water baths carefully to avoid burns.',
+  },
+  {
+    stepNumber: 2,
+    title: 'Adjust Buffer to Neutral pH 7.0',
+    instruction: 'Enzyme tertiary structure requires optimal pH. In strong acid or alkali, hydrogen bonds break and the active site denatures.',
+    actionRequired: 'Set the buffer pH to 7.0.',
+  },
+  {
+    stepNumber: 3,
+    title: 'Add Substrate & Start Reaction',
+    instruction: 'Add Hydrogen Peroxide (H2O2) and start the reaction timer. Watch oxygen gas bubbles collect in the gas syringe.',
+    actionRequired: 'Tap "▶ Start Reaction" and observe the effervescence in the test tube.',
+  },
+  {
+    stepNumber: 4,
+    title: 'Test Extreme Temperature (Thermal Denaturation)',
+    instruction: 'Raise the temperature to 70°C. Notice that reaction rate drops toward zero because thermal agitation destroys the active site.',
+    actionRequired: 'Increase temperature to 65°C–70°C and observe the reaction stop completely.',
+    hint: 'Denaturation is irreversible: cooling down does not restore denatured enzymes.',
+  },
+  {
+    stepNumber: 5,
+    title: 'Test Competitive Inhibitor',
+    instruction: 'Toggle "Inhibitor Present". The inhibitor competes with substrate for the active site, increasing apparent Km.',
+    actionRequired: 'Toggle "Inhibitor Present" and record your comparative observations.',
+  },
+];
+
+const MARKET_GUIDED_STEPS: ProcedureStep[] = [
+  {
+    stepNumber: 1,
+    title: 'Examine Baseline Market Equilibrium',
+    instruction: 'Observe the Addis Merkato grain stall at normal baseline conditions. Supply and demand intersect at the clearing price.',
+    actionRequired: 'Review the equilibrium price and quantity on the digital price board.',
+  },
+  {
+    stepNumber: 2,
+    title: 'Simulate a Good Teff Harvest (+30% Supply)',
+    instruction: 'When favorable rains produce bumper crops, agricultural supply shifts to the right, lowering the market clearing price.',
+    actionRequired: 'Tap "🌧️ Good Harvest (+30%)" and observe the lower equilibrium price.',
+    hint: 'Higher supply with unchanged demand leads to lower prices for consumers.',
+  },
+  {
+    stepNumber: 3,
+    title: 'Simulate a Drought Supply Shock (-30% Supply)',
+    instruction: 'When drought or crop pest infestations reduce harvest, supply contracts and price rises sharply.',
+    actionRequired: 'Tap "☀️ Drought (-30%)" and observe the price increase.',
+  },
+  {
+    stepNumber: 4,
+    title: 'Impose a Binding Government Price Ceiling',
+    instruction: 'Enable the Price Ceiling policy and set the maximum price below the equilibrium price. Notice the long queues and market shortage.',
+    actionRequired: 'Toggle "POLICY ON" and observe the shortage alert and queuing crowd.',
+    safetyNote: 'Economic insight: Price ceilings create shortages where quantity demanded exceeds quantity supplied.',
+  },
+  {
+    stepNumber: 5,
+    title: 'Record Market Findings in Lab Report',
+    instruction: 'Log your market shortage and equilibrium data into your experiment workspace.',
+    actionRequired: 'Tap "Record Market Data to Lab Report" to complete your investigation.',
+  },
+];
+
+const REACTION_MASS_GUIDED_STEPS: ProcedureStep[] = [
+  {
+    stepNumber: 1,
+    title: 'Check Flask Apparatus & Initial Balance Reading',
+    instruction: 'Verify that the conical flask contains 20 mL dilute HCl, the suspended small test tube holds 10 mL AgNO3, and the rubber stopper is tightly sealed.',
+    actionRequired: 'Inspect the electronic balance display showing the initial total mass (142.50 g).',
+    safetyNote: 'Always seal the flask tightly to ensure an isolated/closed system where no matter can escape.',
+  },
+  {
+    stepNumber: 2,
+    title: 'Tip the Flask to Mix Solutions',
+    instruction: 'Carefully tip the conical flask so the silver nitrate pours into the hydrochloric acid.',
+    actionRequired: 'Tap "Tip Flask & Mix Chemicals" on the workbench controls.',
+  },
+  {
+    stepNumber: 3,
+    title: 'Observe Precipitation of Silver Chloride',
+    instruction: 'Notice the immediate cloudiness as a dense, curdy white precipitate of silver chloride (AgCl) forms and deposits at the bottom.',
+    actionRequired: 'Observe the chemical reaction: AgNO3(aq) + HCl(aq) -> AgCl(s) + HNO3(aq).',
+  },
+  {
+    stepNumber: 4,
+    title: 'Verify Conservation of Mass on Digital Balance',
+    instruction: 'Inspect the digital balance reading after mixing. Notice that the mass remains exactly 142.50 g, confirming the Law of Conservation of Mass.',
+    actionRequired: 'Tap "Record Trial in Observation Table" to log your verified empirical result.',
+  },
+];
+
+const MICROSCOPE_GUIDED_STEPS: ProcedureStep[] = [
+  {
+    stepNumber: 1,
+    title: 'Select Specimen Slide',
+    instruction: 'Place a prepared slide on the mechanical stage. Start with Onion Epidermal Peel (plant tissue).',
+    actionRequired: 'Tap "Onion Epidermis" under Select Slide Specimen.',
+    safetyNote: 'Handle glass slides and cover slips by the edges to prevent smudge marks or breakage.',
+  },
+  {
+    stepNumber: 2,
+    title: 'Apply Histological Stain',
+    instruction: 'Plant cells are naturally transparent. Add a drop of Iodine stain to increase optical contrast.',
+    actionRequired: 'Tap "Iodine (Yellow/Amber)" under Stain Dropper.',
+  },
+  {
+    stepNumber: 3,
+    title: 'Adjust Fine Focus Knob',
+    instruction: 'Turn the fine focus knob until the image sharpness reaches 100% and cell walls become crisp.',
+    actionRequired: 'Tap "+" or "−" or "Auto-Focus" to achieve razor-sharp optical resolution.',
+  },
+  {
+    stepNumber: 4,
+    title: 'Switch to High Power Magnification',
+    instruction: 'Rotate the revolving nosepiece to the 40x objective lens to achieve 400x total magnification (10x eyepiece × 40x objective).',
+    actionRequired: 'Tap "40x" and observe the stained cell nucleus and central vacuole.',
+  },
+];
+
+const VERNIER_GUIDED_STEPS: ProcedureStep[] = [
+  {
+    stepNumber: 1,
+    title: 'Check Zero Error Calibration',
+    instruction: 'Close the jaws completely and verify that the zero mark on the vernier scale aligns with the zero mark on the main scale.',
+    actionRequired: 'Ensure the jaw reading shows 0.0 mm.',
+  },
+  {
+    stepNumber: 2,
+    title: 'Select Object to Measure',
+    instruction: 'Select a test object such as the Solid Metal Cylinder to measure its external diameter.',
+    actionRequired: 'Tap "Solid Metal Cylinder" under Select Object.',
+  },
+  {
+    stepNumber: 3,
+    title: 'Clamp Object Firmly Between Jaws',
+    instruction: 'Slide the movable vernier jaw until it holds the object securely without crushing.',
+    actionRequired: 'Tap "Auto-Clamp Object" or use "+ 1 mm" buttons.',
+  },
+  {
+    stepNumber: 4,
+    title: 'Compute Total Precision Reading',
+    instruction: 'Read the Main Scale (MSR) plus the Vernier Coincidence Reading (VCR × 0.1 mm) to determine total length.',
+    actionRequired: 'Review the digital breakdown: Total = MSR + (VCR × 0.1 mm), then record the measurement.',
+  },
+];
 
 export default function VirtualLabStudioScreen() {
   const { labId } = useLocalSearchParams<{ labId: string }>();
@@ -39,6 +309,17 @@ export default function VirtualLabStudioScreen() {
 
   // Mode switcher: 'live' | 'compare'
   const [activeMode, setActiveMode] = useState<'live' | 'compare'>('live');
+
+  // Dual learning mode: Guided Student vs Teacher Demo
+  const [labMode, setLabMode] = useState<LabLearningMode>('GUIDED_STUDENT');
+  const [currentStepIndex, setCurrentStepIndex] = useState(0);
+  const [teacherLocked, setTeacherLocked] = useState(false);
+  const [teacherPlaying, setTeacherPlaying] = useState(false);
+  const [mistakeMessage, setMistakeMessage] = useState<string | null>(null);
+
+  // Observation Table Measurements
+  const [measurements, setMeasurements] = useState<MeasurementRow[]>([]);
+  const [bobMaterial, setBobMaterial] = useState<'Lead' | 'Brass' | 'Wood'>('Lead');
 
   // Simulation parameter states
   // 1. Pendulum
@@ -115,6 +396,31 @@ export default function VirtualLabStudioScreen() {
     [demandShift, supplyShift, priceCeilingEnabled, priceCeilingValue]
   );
 
+  // Active template and guided steps
+  const template = lab?.templateType;
+
+  const activeSteps = useMemo(() => {
+    switch (template) {
+      case 'CIRCUIT':
+        return CIRCUIT_GUIDED_STEPS;
+      case 'TITRATION':
+        return TITRATION_GUIDED_STEPS;
+      case 'ENZYME_KINETICS':
+        return ENZYME_GUIDED_STEPS;
+      case 'MARKET_EQUILIBRIUM':
+        return MARKET_GUIDED_STEPS;
+      case 'REACTION_MASS':
+        return REACTION_MASS_GUIDED_STEPS;
+      case 'MICROSCOPE_CELL':
+        return MICROSCOPE_GUIDED_STEPS;
+      case 'VERNIER_CALIPER':
+        return VERNIER_GUIDED_STEPS;
+      case 'PENDULUM':
+      default:
+        return PENDULUM_GUIDED_STEPS;
+    }
+  }, [template]);
+
   // Student Experiment Report Workspace States
   const [reportHypothesis, setReportHypothesis] = useState('');
   const [reportObservations, setReportObservations] = useState('');
@@ -159,8 +465,6 @@ export default function VirtualLabStudioScreen() {
       </SafeAreaView>
     );
   }
-
-  const template = lab.templateType;
 
   // Save current state as Scenario A benchmark
   const handleSaveBenchmark = () => {
@@ -225,7 +529,231 @@ export default function VirtualLabStudioScreen() {
         <View style={{ width: 44 }} />
       </View>
 
+      {/* Dual Mode Switcher: Guided Student vs Teacher Demo */}
+      <DualModeHeader
+        mode={labMode}
+        onModeChange={setLabMode}
+        theme={theme}
+      />
+
+      {/* Teacher Demo Presentation Bar */}
+      {labMode === 'TEACHER_DEMO' && (
+        <TeacherDemoBar
+          currentStepIndex={currentStepIndex}
+          totalSteps={activeSteps.length}
+          onNextStep={() => setCurrentStepIndex((p) => Math.min(activeSteps.length - 1, p + 1))}
+          onPrevStep={() => setCurrentStepIndex((p) => Math.max(0, p - 1))}
+          onResetDemo={() => {
+            setCurrentStepIndex(0);
+            setTeacherPlaying(false);
+          }}
+          isLocked={teacherLocked}
+          onToggleLock={() => setTeacherLocked((p) => !p)}
+          isPlaying={teacherPlaying}
+          onTogglePlay={() => setTeacherPlaying((p) => !p)}
+        />
+      )}
+
+      {/* Guided Student Mode Step Card with Voice Guidance */}
+      {labMode === 'GUIDED_STUDENT' && (
+        <GuidedStudentStepCard
+          currentStepIndex={currentStepIndex}
+          steps={activeSteps}
+          mistakeMessage={mistakeMessage}
+          onClearMistake={() => setMistakeMessage(null)}
+          onNextStep={() => {
+            if (template === 'PENDULUM' && currentStepIndex === 1 && initialAngleDeg > 20) {
+              setMistakeMessage(
+                'Notice: Release angle is too large (> 20°). Pull the bob gently to between 8° and 15° for the small-angle approximation to hold.'
+              );
+              return;
+            }
+            if (template === 'CIRCUIT' && currentStepIndex === 0 && resistorOhms <= 0) {
+              setMistakeMessage('Safety Alert: Resistance cannot be 0 Ω. That would cause a short circuit!');
+              return;
+            }
+            if (template === 'TITRATION' && currentStepIndex === 2 && addedBaseMl === 0) {
+              setMistakeMessage('Procedure Order: Turn the stopcock to add NaOH titrant to the flask before proceeding.');
+              return;
+            }
+            if (template === 'MARKET_EQUILIBRIUM' && currentStepIndex === 3 && !priceCeilingEnabled) {
+              setMistakeMessage('Observation Task: Turn on the Government Price Ceiling policy to inspect consumer shortages and queue lines.');
+              return;
+            }
+            setMistakeMessage(null);
+            setCurrentStepIndex((p) => Math.min(activeSteps.length - 1, p + 1));
+          }}
+          onPrevStep={() => {
+            setMistakeMessage(null);
+            setCurrentStepIndex((p) => Math.max(0, p - 1));
+          }}
+          onCompleteLab={() => {
+            Alert.alert(
+              'Experiment Finished!',
+              `Great job! You have completed all guided steps for ${lab.title}. Review your observations and save your lab report below!`
+            );
+          }}
+          theme={theme}
+        />
+      )}
+
       <ScrollView contentContainerStyle={styles.scrollContent}>
+        {/* Dynamic Visual Simulation Canvas */}
+        <View style={styles.simCardWrapper}>
+          {template === 'PENDULUM' && (
+            <View style={{ gap: 14 }}>
+              <InteractivePendulumWorkbench
+                stringLengthM={lengthMeters}
+                onLengthChange={setLengthMeters}
+                bobMaterial={bobMaterial}
+                onBobMaterialChange={setBobMaterial}
+                gravityMps2={gravity}
+                onGravityChange={setGravity}
+                onMeasurementCompleted={(data) => {
+                  setMeasurements((prev) => [
+                    ...prev,
+                    {
+                      trial: prev.length + 1,
+                      lengthM: data.lengthM,
+                      time10s: data.time10s,
+                      periodS: data.periodS,
+                      gravityMs2: data.gravityMs2,
+                    },
+                  ]);
+                  setReportObservations((prev) =>
+                    (prev ? prev + '\n' : '') +
+                    `Trial ${measurements.length + 1}: L=${data.lengthM}m, t10=${data.time10s}s, T=${data.periodS}s, g=${data.gravityMs2} m/s²`
+                  );
+                }}
+                isTeacherLocked={teacherLocked}
+              />
+
+              <ObservationTable
+                measurements={measurements}
+                onAddMeasurement={() => {
+                  const t10 = pendulumResult.periodSeconds * 10;
+                  setMeasurements((prev) => [
+                    ...prev,
+                    {
+                      trial: prev.length + 1,
+                      lengthM: lengthMeters,
+                      time10s: parseFloat(t10.toFixed(2)),
+                      periodS: pendulumResult.periodSeconds,
+                      gravityMs2: parseFloat(
+                        ((4 * Math.PI * Math.PI * lengthMeters) / Math.pow(pendulumResult.periodSeconds, 2)).toFixed(2)
+                      ),
+                    },
+                  ]);
+                }}
+                onClearMeasurements={() => setMeasurements([])}
+                canRecord={true}
+              />
+            </View>
+          )}
+
+          {template === 'CIRCUIT' && (
+            <InteractiveCircuitWorkbench
+              voltageVolts={voltageVolts}
+              onVoltageChange={setVoltageVolts}
+              resistorOhms={resistorOhms}
+              onResistorChange={setResistorOhms}
+              onMeasurementCompleted={(data) => {
+                setReportObservations((prev) =>
+                  (prev ? prev + '\n' : '') +
+                  `Circuit Trial: V=${data.voltageV}V, R=${data.resistanceOhms}Ω, I=${data.currentMa}mA, P=${data.powerW}W`
+                );
+              }}
+              isTeacherLocked={teacherLocked}
+            />
+          )}
+
+          {template === 'TITRATION' && (
+            <InteractiveTitrationWorkbench
+              addedBaseMl={addedBaseMl}
+              onAddedBaseChange={setAddedBaseMl}
+              indicator={indicator}
+              onIndicatorChange={setIndicator}
+              onRecordMeasurement={(data) => {
+                setReportObservations((prev) =>
+                  (prev ? prev + '\n' : '') +
+                  `Titration Reading: Base Added=${data.addedBaseMl}mL, pH=${data.ph}, Color=${data.indicatorColor}, Phase=${data.phase}`
+                );
+              }}
+              isTeacherLocked={teacherLocked}
+            />
+          )}
+
+          {template === 'ENZYME_KINETICS' && (
+            <InteractiveEnzymeWorkbench
+              temperatureCelsius={tempCelsius}
+              onTemperatureChange={setTempCelsius}
+              phLevel={phLevel}
+              onPhChange={setPhLevel}
+              substrateConcentrationMm={substrateMm}
+              onSubstrateChange={setSubstrateMm}
+              inhibitorPresent={inhibitorActive}
+              onInhibitorChange={setInhibitorActive}
+              isTeacherLocked={teacherLocked}
+            />
+          )}
+
+          {template === 'MARKET_EQUILIBRIUM' && (
+            <InteractiveMarketWorkbench
+              demandShift={demandShift}
+              onDemandShiftChange={setDemandShift}
+              supplyShift={supplyShift}
+              onSupplyShiftChange={setSupplyShift}
+              priceCeilingEnabled={priceCeilingEnabled}
+              onPriceCeilingToggle={setPriceCeilingEnabled}
+              priceCeilingValue={priceCeilingValue}
+              onPriceCeilingValueChange={setPriceCeilingValue}
+              onRecordObservation={(data) => {
+                setReportObservations((prev) =>
+                  (prev ? prev + '\n' : '') +
+                  `Market Observation: Eq Price=${data.eqPriceEtb} ETB, Eq Qty=${data.eqQuantity} Qtl, Actual=${data.actualPriceEtb} ETB (${data.outcome})`
+                );
+              }}
+              isTeacherLocked={teacherLocked}
+            />
+          )}
+
+          {template === 'REACTION_MASS' && (
+            <InteractiveReactionMassWorkbench
+              onRecordMeasurement={(d) => {
+                setReportObservations((prev) =>
+                  (prev ? prev + '\n' : '') +
+                  `Trial ${measurements.length + 1}: Initial Mass=${d.initialMass}g, Final Mass=${d.finalMass}g (Mass Conserved: ${d.isConserved ? 'YES' : 'NO'}, Precipitate: ${d.precipitate}g AgCl)`
+                );
+              }}
+              isTeacherLocked={teacherLocked}
+            />
+          )}
+
+          {template === 'MICROSCOPE_CELL' && (
+            <InteractiveMicroscopeWorkbench
+              onRecordObservation={(d) => {
+                setReportObservations((prev) =>
+                  (prev ? prev + '\n' : '') +
+                  `Microscope Observation: Specimen=${d.specimen}, Mag=${d.magnification}x, Structures=${d.structures.join(', ')}`
+                );
+              }}
+              isTeacherLocked={teacherLocked}
+            />
+          )}
+
+          {template === 'VERNIER_CALIPER' && (
+            <InteractiveVernierWorkbench
+              onRecordMeasurement={(d) => {
+                setReportObservations((prev) =>
+                  (prev ? prev + '\n' : '') +
+                  `Caliper Reading: Object=${d.objectName}, MSR=${d.msrMm}mm, VCR=${d.vcrMm}mm, Total=${d.readingMm}mm`
+                );
+              }}
+              isTeacherLocked={teacherLocked}
+            />
+          )}
+        </View>
+
         {/* Mode Switcher Tabs */}
         <View style={styles.modeTabsRow}>
           <Pressable
@@ -244,49 +772,6 @@ export default function VirtualLabStudioScreen() {
               ⚖️ Compare Outcomes (A vs B)
             </Text>
           </Pressable>
-        </View>
-
-        {/* Dynamic Visual Simulation Canvas */}
-        <View style={styles.simCardWrapper}>
-          {template === 'PENDULUM' && (
-            <PendulumSimulatorView
-              result={pendulumResult}
-              theme={theme}
-              lengthMeters={lengthMeters}
-              initialAngleDeg={initialAngleDeg}
-            />
-          )}
-
-          {template === 'CIRCUIT' && (
-            <CircuitSimulatorView
-              result={circuitResult}
-              theme={theme}
-              voltageVolts={voltageVolts}
-            />
-          )}
-
-          {template === 'TITRATION' && (
-            <TitrationSimulatorView
-              result={titrationResult}
-              theme={theme}
-              addedBaseMl={addedBaseMl}
-            />
-          )}
-
-          {template === 'ENZYME_KINETICS' && (
-            <EnzymeSimulatorView
-              result={enzymeResult}
-              theme={theme}
-              temperatureCelsius={tempCelsius}
-            />
-          )}
-
-          {template === 'MARKET_EQUILIBRIUM' && (
-            <MarketSimulatorView
-              result={marketResult}
-              theme={theme}
-            />
-          )}
         </View>
 
         {/* Comparison Drawer in Compare Mode */}
