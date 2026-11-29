@@ -43,6 +43,11 @@ Thumbs.db
 coverage/
 build/
 .turbo/
+__pycache__/
+*.py[cod]
+*$py.class
+expo-qr.png
+backend/public/expo-qr.png
 
 # Educational Content Sources (Large PDF/APK binaries)
 backend/content_sources/**/*.pdf
